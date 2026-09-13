@@ -1,0 +1,90 @@
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; background: #050510; }
+        body {
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+            position: fixed;
+            width: 100%; height: 100%;
+            width: 100dvi; height: 100dvb;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+        [hidden] { display: none !important; }
+        button { font: inherit; cursor: pointer; touch-action: manipulation; }
+        button:focus-visible, canvas:focus-visible { outline: 2px solid #ffc6e9; outline-offset: -3px; }
+        button:disabled { opacity: .5; cursor: default; }
+        #hud { position: fixed; z-index: 10; left: max(12px, env(safe-area-inset-left));
+            right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+            text-align: center; pointer-events: none; }
+        .actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+        .actions button, #retry { min-height: 44px; padding: 9px 16px; border-radius: 24px;
+            color: #f9dcec; background: rgba(23,15,37,.76); border: 1px solid rgba(255,195,229,.24);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); pointer-events: auto; }
+        #replay { background: rgba(92,34,83,.65); }
+        #retry { margin-top: 22px; }
+        #loading.error { pointer-events: auto; }
+        #loading.error p { opacity: .9; line-height: 1.8; max-width: 80vw; letter-spacing: 1px; }
+        #loading.error .loader-heart { animation: none; }
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+            clip-path: inset(50%); white-space: nowrap; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+        #loading {
+            position: fixed; inset: 0; z-index: 100;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            background: #050510; color: #fff;
+            transition: opacity 0.65s ease-out; pointer-events: none;
+        }
+        #loading.hide { opacity: 0; }
+        .loader-heart { font-size: 48px; animation: pulse 1.2s ease-in-out infinite; }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.6; }
+            50% { transform: scale(1.15); opacity: 1; }
+        }
+        #loading p { margin-top: 14px; font-size: 12px; letter-spacing: 3px; opacity: 0.25; font-weight: 300; }
+        #install-hint { color: #bd9eb6; font-size: 11px; line-height: 1.7;
+            margin: 0 auto 10px; max-width: 100%; letter-spacing: 1px; }
+/* V3.13: keep the scene unobstructed and controls within safe areas. */
+body { overscroll-behavior: none; color: #f9dcec; }
+canvas { position: absolute; inset: 0; z-index: 0; }
+#topbar { position: fixed; z-index: 10; top: max(14px, env(safe-area-inset-top));
+    left: max(18px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right));
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+.brand { display: grid; gap: 5px; }
+.brand strong { color: #f9dcec; font-size: 13px; font-weight: 500; letter-spacing: 3px; }
+.brand small { color: #ad95b3; font-size: 10px; letter-spacing: 1px; }
+.utilities { display: flex; gap: 5px; pointer-events: auto; }
+.utilities button { min-height: 44px; min-width: 44px; padding: 8px 10px;
+    border: 1px solid rgba(255,195,229,.14); border-radius: 50px;
+    background: rgba(14,10,27,.6); color: #d7bddb; font-size: 12px; }
+.actions button { transition: background .2s ease, transform .2s ease; }
+.actions button:active:not(:disabled), .utilities button:active { transform: scale(.96); }
+.actions button:hover:not(:disabled) { background: rgba(103,43,98,.8); }
+#replay { min-width: 112px; }
+body[data-state="text"], body[data-state="textHold"] { --hud-opacity: .55; }
+#install-hint { color: #c9afc6; font-size: 12px; }
+#hud .actions, #install-hint { opacity: var(--hud-opacity, 1); transition: opacity .35s; }
+#hud:focus-within .actions, #hud:hover .actions { opacity: 1; }
+#update-ready { display: block; pointer-events: auto; margin: 0 auto 10px; min-height: 44px;
+    border: 1px solid #825b83; border-radius: 24px; background: #291b36; color: #ffe1f0; padding: 10px 18px; }
+#feedback { position: fixed; z-index: 120; top: calc(76px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    max-width: min(90vw, 420px); width: max-content; padding: 11px 18px; border-radius: 18px;
+    background: #251a32; border: 1px solid #694865; color: #ffe4f3; font-size: 13px; line-height: 1.6; text-align: center; }
+dialog { margin: auto; width: min(88vw, 410px); border: 1px solid #634362; border-radius: 24px;
+    padding: 26px; color: #f9dcec; background: #130f21; box-shadow: 0 24px 90px #0008; }
+dialog::backdrop { background: rgba(2,2,10,.72); backdrop-filter: blur(8px); }
+dialog h2 { font-size: 20px; font-weight: 500; letter-spacing: 1px; margin-bottom: 16px; }
+dialog p { font-size: 14px; color: #c8b4ca; line-height: 1.9; white-space: pre-line; }
+dialog input { width: 100%; margin-top: 16px; padding: 12px; background: #080710; border: 1px solid #634362;
+    border-radius: 10px; color: #ffe3f2; font-size: 16px; user-select: text; -webkit-user-select: text; }
+dialog form { margin-top: 22px; text-align: right; }
+dialog button { min-height: 44px; border: 1px solid #795375; border-radius: 24px; color: #ffe3f2;
+    padding: 9px 22px; background: #4e294d; }
+@media (max-width: 360px) { .actions { gap: 6px; } .actions button { padding: 9px 12px; } }
+@media (max-height: 460px) { #topbar { top: max(8px, env(safe-area-inset-top)); } #install-hint { margin-bottom: 5px; } }
+@media (prefers-reduced-motion: reduce) { .actions button, #hud .actions, #install-hint { transition: none; } }
+

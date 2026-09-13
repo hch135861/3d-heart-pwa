@@ -1,36 +1,43 @@
-// Run from any directory: node tests/check-luobu.mjs (Node.js 18+).
-// These tests verify source invariants and worker routing, not GPU performance.
+// node tests/check-luobu.mjs -- source and service-worker tests; no GPU required.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, access } from 'node:fs/promises';
 import vm from 'node:vm';
 const root = new URL('../', import.meta.url);
-const read = (path) => readFile(new URL(path, root), 'utf8');
+const read = path => readFile(new URL(path, root), 'utf8');
+const html = await read('luobu.html');
 const named = '3D-爱心-V3.10-洛布辛苦啦.html';
-const html = await read(named);
-assert.equal(html, await read('luobu.html'), 'Both existing entry points must stay identical');
-assert.match(html, /const LOVE_TEXT = '洛布辛苦啦'/);
-assert.match(html, /const COUNT = 50000/);
-assert.match(html, /TEXT_FIXED_WORLD_WIDTH = 7\.44/);
-assert.match(html, /luobu\.webmanifest/);
-assert.match(html, /visibilitychange/);
-assert.match(html, /cancelAnimationFrame/);
-assert.match(html, /pointercancel/);
-assert.match(html, /prefers-reduced-motion/);
-assert.match(html, /webglcontextlost/);
-assert.doesNotMatch(html, /clock\.getElapsedTime/);
-const manifest = JSON.parse(await read('luobu.webmanifest'));
-assert.equal(manifest.start_url, './luobu.html');
-assert.equal(manifest.id, './luobu.html');
-assert.equal(manifest.scope, './');
-
+assert.equal(html, await read(named));
+const app = await read('assets/luobu.v3.13.mjs');
+const pwa = await read('assets/luobu-pwa.v3.13.js');
+const css = await read('assets/luobu.v3.13.css');
+for (const pattern of [/const LOVE_TEXT = '洛布辛苦啦'/, /const COUNT = 50000/,
+    /TEXT_FIXED_WORLD_WIDTH = 7\.44/, /visibilitychange/, /cancelAnimationFrame/,
+    /pointercancel/, /prefers-reduced-motion/, /webglcontextlost/, /syncButtons/]) assert.match(app, pattern);
+assert.doesNotMatch(app, /clock\.getElapsedTime|clearTimeout\(tmr\)/);
+assert.match(app, /if \(!reducedMotion \|\| burstState !== 'idle'\) rafId/);
+assert.match(html, /3\.13-luobu/);
+assert.match(pwa, /const VERSION = '3\.13-luobu'/);
+assert.match(css, /safe-area-inset-bottom/);
+assert.match(pwa, /controllerchange/);
+// CI validates all local URLs against the real checkout. Unit-only mode uses worker fixtures.
+const fixtures = process.argv.includes('--unit-fixtures');
+if (!fixtures) {
+    for (const match of html.matchAll(/(?:src|href)="(\.\/[^"#]+)"/g)) await access(new URL(match[1], root));
+    const manifest = JSON.parse(await read('luobu.webmanifest'));
+    assert.equal(manifest.start_url, './luobu.html'); assert.equal(manifest.id, './luobu.html');
+    assert.equal(manifest.scope, './');
+}
 const base = new URL('https://example.test/3d-heart-pwa/');
 const handlers = new Map(), stores = new Map();
-let online = true, skipWaiting = false, claimed = false;
-const key = (value) => new URL(value.url || value, base).href;
+let online = true, skipWaiting = false, claimed = false, serverStatus = 200;
+const key = value => new URL(value.url || value, base).href;
 async function network(request) {
     if (!online) throw new TypeError('Offline');
+    if (serverStatus !== 200) return new Response('Unavailable', { status: serverStatus });
     const url = new URL(key(request));
     const relative = decodeURIComponent(url.pathname.slice(base.pathname.length)) || 'index.html';
+    if (fixtures && relative === 'index.html') return new Response("const LOVE_TEXT = 'I LOVE YOU'");
+    if (fixtures && /^(vendor\/|icons\/)|\.webmanifest$/.test(relative)) return new Response('unit-test asset');
     try { return new Response(await read(relative)); }
     catch { return new Response('Not found', { status: 404 }); }
 }
@@ -40,67 +47,51 @@ class MemoryCache {
     async put(request, response) { this.entries.set(key(request), response.clone()); }
     async addAll(requests) {
         const responses = await Promise.all(requests.map(network));
-        if (responses.some((response) => !response.ok)) throw new Error('Precache failed');
+        if (responses.some(response => !response.ok)) throw new Error('Precache failed');
         for (let i = 0; i < requests.length; i++) await this.put(requests[i], responses[i]);
     }
 }
 const caches = {
     async open(name) { if (!stores.has(name)) stores.set(name, new MemoryCache()); return stores.get(name); },
-    async keys() { return [...stores.keys()]; },
-    async delete(name) { return stores.delete(name); },
+    async keys() { return [...stores.keys()]; }, async delete(name) { return stores.delete(name); },
 };
-await caches.open('heart-pwa-v3.11');
-await caches.open('unrelated-app');
+const oldScoped = 'heart-pwa-%2F3d-heart-pwa%2F-old';
+for (const name of [oldScoped, 'heart-pwa-v3.12-bus21', 'heart-pwa-%2Fother-app%2F-old', 'unrelated-app']) await caches.open(name);
 const context = vm.createContext({
     URL, Request, Response, AbortController, setTimeout, clearTimeout, console, caches, fetch: network,
-    self: {
-        registration: { scope: base.href },
-        addEventListener: (type, handler) => handlers.set(type, handler),
-        skipWaiting: async () => { skipWaiting = true; },
-        clients: { claim: async () => { claimed = true; } },
-    },
+    self: { registration: { scope: base.href }, addEventListener: (type, handler) => handlers.set(type, handler),
+        skipWaiting: async () => { skipWaiting = true; }, clients: { claim: async () => { claimed = true; } } },
 });
 vm.runInContext(await read('service-worker.js'), context);
 async function lifecycle(type) {
-    let promise;
-    handlers.get(type)({ waitUntil(value) { promise = value; } });
-    await promise;
+    let promise; handlers.get(type)({ waitUntil(value) { promise = value; } }); await promise;
 }
-async function request(path, mode = 'navigate') {
+async function request(path, mode = 'navigate', method = 'GET') {
     let response;
-    handlers.get('fetch')({
-        request: { url: new URL(path, base).href, method: 'GET', mode },
-        respondWith(value) { response = value; },
-    });
+    handlers.get('fetch')({ request: { url: new URL(path, base).href, method, mode }, respondWith(value) { response = value; } });
     return response;
 }
-// Failed installation must not activate or delete the existing working cache.
 online = false;
-await assert.rejects(lifecycle('install'));
-assert.equal(skipWaiting, false);
-assert.ok(stores.has('heart-pwa-v3.11'));
-online = true;
-await lifecycle('install');
-assert.equal(skipWaiting, true);
-await lifecycle('activate');
-assert.equal(claimed, true);
-assert.ok(!stores.has('heart-pwa-v3.11'));
-assert.ok(stores.has('unrelated-app'));
-
-// An online visit to the personalized page must never overwrite the homepage.
+await assert.rejects(lifecycle('install')); assert.equal(skipWaiting, false); assert.ok(stores.has(oldScoped));
+online = true; await lifecycle('install'); assert.equal(skipWaiting, true);
+await lifecycle('activate'); assert.equal(claimed, true); assert.ok(!stores.has(oldScoped));
+for (const name of ['heart-pwa-v3.12-bus21', 'heart-pwa-%2Fother-app%2F-old', 'unrelated-app']) assert.ok(stores.has(name));
 assert.match(await (await request('./luobu.html')).text(), /洛布辛苦啦/);
+serverStatus = 503; assert.equal((await request('./luobu.html')).status, 200); serverStatus = 200;
 online = false;
-for (const path of ['./luobu.html', './' + named, './luobu.html?v=3.12']) {
-    const response = await request(path);
-    assert.equal(response.status, 200);
-    assert.match(await response.text(), /const LOVE_TEXT = '洛布辛苦啦'/);
+for (const path of ['./luobu.html', './' + named, './luobu.html?v=3.13']) {
+    const response = await request(path); assert.equal(response.status, 200); assert.match(await response.text(), /3\.13-luobu/);
 }
 const home = await (await request('./index.html')).text();
-assert.match(home, /const LOVE_TEXT = 'I LOVE YOU'/);
-assert.doesNotMatch(home, /const LOVE_TEXT = '洛布辛苦啦'/);
+assert.match(home, /const LOVE_TEXT = 'I LOVE YOU'/); assert.doesNotMatch(home, /洛布辛苦啦/);
+for (const path of ['./vendor/three.module.js', './assets/luobu.v3.13.css', './assets/luobu.v3.13.mjs', './assets/luobu-pwa.v3.13.js'])
+    assert.equal((await request(path, 'cors')).status, 200);
 assert.equal((await request('./never-cached.html')).status, 503);
-assert.equal((await request('./vendor/three.module.js', 'cors')).status, 200);
 assert.equal((await request('./unknown.js', 'cors')).status, 503);
+const bus = await request('./bus/v2.html'); assert.equal(bus.status, 503); assert.match(await bus.text(), /公交查询需要联网/);
 assert.equal(await request('https://example.test/other-app/page.html'), undefined);
 assert.equal(await request('https://other.test/page.html'), undefined);
-console.log('PASS: Luobu source invariants, install failure safety, cache isolation, query URLs, offline fallbacks and scope boundaries.');
+assert.equal(await request('./luobu.html', 'cors', 'POST'), undefined);
+let version; handlers.get('message')({ data: { type: 'HEART_VERSION' }, ports: [{ postMessage(data) { version = data.version; } }] });
+assert.equal(version, '3.13-luobu');
+console.log('PASS: source invariants, entry equality, offline assets, failed install safety, scoped cache isolation, query URLs, 503 fallback, bus routing, version messages.');

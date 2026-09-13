@@ -1,26 +1,32 @@
-const CACHE_PREFIX = 'heart-pwa-';
-const CACHE_NAME = 'heart-pwa-v3.12-bus21';
+const VERSION = '3.13-luobu';
+const scopeURL = new URL(self.registration.scope);
+// Namespace caches by project path: GitHub Pages repositories share an origin.
+const CACHE_PREFIX = `heart-pwa-${encodeURIComponent(scopeURL.pathname)}-`;
+const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 const CORE_ASSETS = [
     './', './index.html', './luobu.html', './3D-爱心-V3.10-洛布辛苦啦.html',
     './manifest.webmanifest', './luobu.webmanifest',
     './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
     './vendor/three.module.js', './vendor/OrbitControls.js',
+    './assets/luobu.v3.13.css', './assets/luobu.v3.13.mjs', './assets/luobu-pwa.v3.13.js',
 ];
-const scopeURL = new URL(self.registration.scope);
 const busPath = new URL('./bus/', scopeURL).pathname;
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE_NAME)
-        .then((cache) => cache.addAll(CORE_ASSETS.map((path) => new Request(new URL(path, scopeURL), { cache: 'reload' }))))
+        .then(cache => cache.addAll(CORE_ASSETS.map(path => new Request(new URL(path, scopeURL), { cache: 'reload' }))))
         .then(() => self.skipWaiting()));
 });
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', event => {
     event.waitUntil(caches.keys()
-        .then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
-            .map((key) => caches.delete(key))))
+        .then(keys => Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map(key => caches.delete(key))))
         .then(() => self.clients.claim()));
+    // Legacy unscoped caches are deliberately preserved; they may belong to another app.
 });
-
+self.addEventListener('message', event => {
+    if (event.data?.type === 'HEART_VERSION') event.ports?.[0]?.postMessage({ version: VERSION });
+});
 async function save(cache, key, response) {
     if (response.ok && !response.redirected) {
         try { await cache.put(key, response.clone()); } catch (error) { console.warn('离线缓存写入失败', error); }
@@ -32,9 +38,10 @@ function offlinePage() {
         status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' }
     });
 }
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
     const request = event.request, url = new URL(request.url);
     if (request.method !== 'GET' || url.origin !== scopeURL.origin || !url.pathname.startsWith(scopeURL.pathname)) return;
+    // Preserve the separate bus application's network-only routing and offline warning.
     if (url.pathname.startsWith(busPath) || url.pathname === busPath.slice(0, -1)) {
         event.respondWith(fetch(request, { cache: 'no-store' }).catch(() => new Response(
             request.mode === 'navigate'
@@ -51,7 +58,7 @@ self.addEventListener('fetch', (event) => {
             const abort = new AbortController();
             const timer = setTimeout(() => abort.abort(), 4500);
             try {
-                const response = await fetch(request, { signal: abort.signal });
+                const response = await fetch(request, { signal: abort.signal, cache: 'no-cache' });
                 if (response.status >= 500 && cached) return cached;
                 return await save(cache, pageKey, response);
             } catch {
@@ -68,9 +75,11 @@ self.addEventListener('fetch', (event) => {
         catch { return new Response('', { status: 503, statusText: 'Offline' }); }
     })());
 });
-
-self.addEventListener('notificationclick', (event) => {
-    const target = new URL(event.notification?.data?.url || './bus/v2.html', scopeURL).href;
+self.addEventListener('notificationclick', event => {
+    // Keep existing bus notifications, but never open a cross-origin payload URL.
+    const candidate = new URL(event.notification?.data?.url || './bus/v2.html', scopeURL);
+    const target = candidate.origin === scopeURL.origin && candidate.pathname.startsWith(scopeURL.pathname)
+        ? candidate.href : new URL('./bus/v2.html', scopeURL).href;
     event.notification?.close();
     event.waitUntil((async () => {
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
