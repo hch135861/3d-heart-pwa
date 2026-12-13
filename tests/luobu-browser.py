@@ -61,11 +61,11 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v5.0.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v6.0.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
-                            const {scene} = createVisuals(r,0.2);
+                            const {scene,heart,heartU} = createVisuals(r,0.2);
                             for (const child of scene.children)
                                 child.visible = child.name === 'ambient-nebula';
                             const camera = new THREE.PerspectiveCamera(50,0.5,0.1,100);
@@ -86,7 +86,17 @@ async def main() -> None:
                             camera.aspect=2; camera.updateProjectionMatrix();
                             r.render(scene,camera);
                             const landscape=[40,50,60,75].map(y=>sample(80,y));
-                            return {front,rotated,landscape};
+                            // Verify that the real vertex shader changes actual rendered pixels.
+                            r.setSize(160,160,false);camera.aspect=1;camera.updateProjectionMatrix();
+                            camera.position.set(0,0,12);camera.lookAt(0,0,0);
+                            for(const child of scene.children) child.visible=child===heart;
+                            const pixels=()=>{const a=new Uint8Array(160*160*4);gl.readPixels(0,0,160,160,gl.RGBA,gl.UNSIGNED_BYTE,a);return a;};
+                            r.render(scene,camera);const before=pixels();
+                            heartU.uRipples.value.set([0,0,.19,1]);r.render(scene,camera);const after=pixels();
+                            let waveDiff=0;for(let k=0;k<before.length;k++)waveDiff+=Math.abs(before[k]-after[k]);
+                            heartU.uRipples.value.fill(0);r.render(scene,camera);const restored=pixels();
+                            let restoreDiff=0;for(let k=0;k<before.length;k++)restoreDiff+=Math.abs(before[k]-restored[k]);
+                            return {front,rotated,landscape,waveDiff,restoreDiff};
                         } finally { r.dispose(); r.forceContextLoss(); }
                     }""")
                     for view in ('front','rotated','landscape'):
@@ -94,6 +104,8 @@ async def main() -> None:
                         assert all(a >= b for a,b in zip(values,values[1:])), ambient
                         assert values[0] > values[-1] + 3, ambient
                     assert ambient['front'] == ambient['rotated'], ambient
+                    assert ambient['waveDiff'] > 1000, ambient
+                    assert ambient['restoreDiff'] == 0, ambient
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
@@ -175,6 +187,37 @@ async def main() -> None:
                 await page.wait_for_function("document.body.dataset.state === 'idle'", timeout=60000)
                 await page.locator('#reset-view').click()
                 if name == 'desktop':
+                    # Exercise the real desktop gesture and new choreography; the date stays local.
+                    await page.locator('#settings').click()
+                    await page.locator('#pref-gesture').select_option('ripple')
+                    await page.locator('#pref-choreography').select_option('orbit')
+                    await page.locator('#pref-anniversary').fill('2030-01-01')
+                    await page.locator('#pref-sound').check()
+                    await page.locator('#sound-preview').click()
+                    await page.wait_for_function("!document.getElementById('sound-preview').disabled")
+                    await page.locator('#settings-apply').click()
+                    assert await page.locator('body').get_attribute('data-gesture') == 'ripple'
+                    assert await page.locator('body').get_attribute('data-choreography') == 'orbit'
+                    assert await page.locator('#anniversary-badge').is_visible()
+                    await page.mouse.move(width*.48,height*.5)
+                    await page.mouse.down()
+                    await page.mouse.move(width*.53,height*.51,steps=5)
+                    await page.wait_for_function("Number(document.body.dataset.rippleCount)>0")
+                    await page.mouse.up()
+                    assert await page.locator('body').get_attribute('data-state') == 'idle'
+                    await page.wait_for_function("document.body.dataset.rippleCount==='0'",timeout=15000)
+                    await page.locator('#replay').click()
+                    await page.wait_for_function("document.body.dataset.state === 'textHold'",timeout=60000)
+                    await page.wait_for_function("document.body.dataset.state === 'idle'",timeout=60000)
+                    await page.reload()
+                    await page.wait_for_function("document.body.dataset.ready === 'true'",timeout=60000)
+                    assert await page.locator('body').get_attribute('data-choreography') == 'orbit'
+                    assert await page.locator('body').get_attribute('data-sound') == 'true'
+                    assert await page.locator('#anniversary-badge').is_visible()
+                    await page.locator('#settings').click()
+                    await page.locator('#settings-reset').click()
+                    await page.locator('#settings-apply').click()
+                    assert not await page.locator('#anniversary-badge').is_visible()
                     # Exercise the live loop at 30 FPS without scheduling a second RAF.
                     await page.locator('#settings').click()
                     await page.locator('#pref-quality').select_option('eco')
