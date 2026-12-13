@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createRippleBank,normalizeDate,anniversaryInfo,CHOREOGRAPHIES} from '../assets/luobu-interaction.v6.0.mjs';
-import {cueNotes,createSoundEngine} from '../assets/luobu-audio.v6.0.mjs';
+import {createRippleBank,normalizeDate,anniversaryInfo,CHOREOGRAPHIES} from '../assets/luobu-interaction.v7.0.mjs';
+import {cueNotes,createSoundEngine} from '../assets/luobu-audio.v7.0.mjs';
 const b=createRippleBank();
 assert.equal(b.pulses.length,16);
 assert.equal(b.push(NaN,0),false);assert.equal(b.push(2,0),false);assert.equal(b.push(0,0,0),false);
@@ -8,7 +8,7 @@ assert.equal(b.push(.2,-.3,2),true);assert.equal(b.pulses[3],1);
 b.tick(.2);assert.ok(Math.abs(b.pulses[2]-.2)<1e-6);b.tick(1);assert.equal(b.pulses[3],0);
 for(let i=0;i<8;i++)b.push(0,0,.5);
 assert.equal([...b.pulses].filter((v,i)=>i%4===3&&v>0).length,4);b.clear();assert.ok(b.pulses.every(v=>v===0));
-assert.deepEqual(Object.values(CHOREOGRAPHIES),[0,1,2]);
+assert.deepEqual(Object.values(CHOREOGRAPHIES),[0,1,2,3]);
 assert.equal(normalizeDate('2024-02-29'),'2024-02-29');assert.equal(normalizeDate('2025-02-29'),'');assert.equal(normalizeDate('bad'),'');
 assert.equal(anniversaryInfo('2024-03-11',new Date(2024,2,9,23)).days,2);
 assert.equal(anniversaryInfo('2024-03-09',new Date(2024,2,11,1)).days,-2);

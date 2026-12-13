@@ -61,11 +61,11 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v6.0.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v7.0.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
-                            const {scene,heart,heartU} = createVisuals(r,0.2);
+                            const {scene,heart,heartU,meteors,meteorU} = createVisuals(r,0.2);
                             for (const child of scene.children)
                                 child.visible = child.name === 'ambient-nebula';
                             const camera = new THREE.PerspectiveCamera(50,0.5,0.1,100);
@@ -96,7 +96,17 @@ async def main() -> None:
                             let waveDiff=0;for(let k=0;k<before.length;k++)waveDiff+=Math.abs(before[k]-after[k]);
                             heartU.uRipples.value.fill(0);r.render(scene,camera);const restored=pixels();
                             let restoreDiff=0;for(let k=0;k<before.length;k++)restoreDiff+=Math.abs(before[k]-restored[k]);
-                            return {front,rotated,landscape,waveDiff,restoreDiff};
+                            // Compare real GPU scene endpoints and confirm continuous stage handoff.
+                            const difference=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)n+=Math.abs(a[i]-b[i]);return n;};
+                            const shape=(phase,progress)=>{heartU.uPhase.value=phase;heartU.uProgress.value=progress;r.render(scene,camera);return pixels();};
+                            heartU.uChoreography.value=3;
+                            const galaxy=shape(2,1),galaxyStart=shape(3,0),star=shape(3,1),starStart=shape(4,0),message=shape(4,1);
+                            const galaxyDiff=difference(galaxy,star),starDiff=difference(star,message);
+                            const galaxySeam=difference(galaxy,galaxyStart),starSeam=difference(star,starStart);
+                            heart.visible=false;meteors.visible=false;r.render(scene,camera);const blank=pixels();
+                            meteors.visible=true;meteorU.uTime.value=0.65;meteorU.uAspect.value=1;r.render(scene,camera);
+                            const meteorDiff=difference(blank,pixels());
+                            return {front,rotated,landscape,waveDiff,restoreDiff,galaxyDiff,starDiff,galaxySeam,starSeam,meteorDiff};
                         } finally { r.dispose(); r.forceContextLoss(); }
                     }""")
                     for view in ('front','rotated','landscape'):
@@ -106,6 +116,9 @@ async def main() -> None:
                     assert ambient['front'] == ambient['rotated'], ambient
                     assert ambient['waveDiff'] > 1000, ambient
                     assert ambient['restoreDiff'] == 0, ambient
+                    assert ambient['galaxyDiff'] > 10000 and ambient['starDiff'] > 10000, ambient
+                    assert ambient['galaxySeam'] < 5000 and ambient['starSeam'] < 5000, ambient
+                    assert ambient['meteorDiff'] > 100, ambient
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
@@ -218,6 +231,54 @@ async def main() -> None:
                     await page.locator('#settings-reset').click()
                     await page.locator('#settings-apply').click()
                     assert not await page.locator('#anniversary-badge').is_visible()
+                    # V7: full multi-stage journey with real native canvas recording.
+                    await page.locator('#settings').click()
+                    await page.locator('#pref-choreography').select_option('journey')
+                    await page.locator('#pref-meteors').check()
+                    await page.locator('#pref-quality').select_option('eco')
+                    await page.locator('#pref-speed').select_option('1.25')
+                    assert await page.locator('#record-film').is_enabled(), 'Chromium test runner must support captureStream and MediaRecorder'
+                    await page.locator('#record-film').click()
+                    await page.wait_for_function("document.body.dataset.recording === 'true'",timeout=15000)
+                    assert await page.locator('body').get_attribute('data-meteors') == 'true'
+                    await page.wait_for_function("document.body.dataset.state === 'out'",timeout=20000)
+                    assert '星河' in await page.locator('#chapter-label').text_content()
+                    await page.screenshot(path=str(OUT / 'desktop-galaxy.png'))
+                    await page.wait_for_function("document.body.dataset.state === 'hold'",timeout=20000)
+                    await page.wait_for_function("document.body.dataset.state === 'textHold'",timeout=20000)
+                    assert '寄语' in await page.locator('#chapter-label').text_content()
+                    await page.locator('#film-dialog').wait_for(state='visible',timeout=35000)
+                    await page.wait_for_function("document.getElementById('film-video').videoWidth > 0",timeout=15000)
+                    result = await page.evaluate("""async () => {
+                        const video=document.getElementById('film-video');
+                        await video.play();
+                        await new Promise(resolve=>setTimeout(resolve,250));
+                        video.pause();
+                        const canvas=document.createElement('canvas');canvas.width=canvas.height=100;
+                        const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0,100,100);
+                        const d=ctx.getImageData(0,0,100,100).data;
+                        let bright=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])>45)bright++;
+                        const blob=await fetch(video.src).then(r=>r.blob());
+                        return {width:video.videoWidth,height:video.videoHeight,bytes:blob.size,bright,type:blob.type};
+                    }""")
+                    assert result['width'] <= 1080 and result['height'] <= 1080, result
+                    assert result['bytes'] > 1000 and result['bright'] > 15, result
+                    assert await page.locator('#film-download').get_attribute('href')
+                    await page.screenshot(path=str(OUT / 'desktop-film.png'))
+                    await page.locator('#film-close').click()
+                    await page.wait_for_function("document.body.dataset.state === 'idle'",timeout=30000)
+                    # Cancel a second recording and verify the preview is not opened.
+                    await page.locator('#settings').click()
+                    await page.locator('#record-film').click()
+                    await page.wait_for_function("document.body.dataset.recording === 'true'",timeout=15000)
+                    await page.locator('#film-cancel').click()
+                    await page.wait_for_function("document.body.dataset.recording === 'false'",timeout=15000)
+                    assert not await page.locator('#film-dialog').is_visible()
+                    await page.locator('#film-dismiss').click()
+                    await page.wait_for_function("document.body.dataset.state === 'idle'",timeout=30000)
+                    await page.locator('#settings').click()
+                    await page.locator('#settings-reset').click()
+                    await page.locator('#settings-apply').click()
                     # Exercise the live loop at 30 FPS without scheduling a second RAF.
                     await page.locator('#settings').click()
                     await page.locator('#pref-quality').select_option('eco')
