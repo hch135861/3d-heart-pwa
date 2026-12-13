@@ -1,0 +1,143 @@
+import * as THREE from '../vendor/three.module.js';
+import { COUNT, LOVE_TEXT, createParticleData, createTextPositions } from './luobu-core.v4.0.mjs';
+
+function sampleMessage() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1220; canvas.height = 300;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('无法建立文字画布');
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '900 194px "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+    ctx.fillText(LOVE_TEXT, canvas.width/2, canvas.height/2 + 4);
+    const pixels = ctx.getImageData(0,0,canvas.width,canvas.height).data, points = [];
+    for(let y=0;y<canvas.height;y+=4) for(let x=0;x<canvas.width;x+=4)
+        if(pixels[(y*canvas.width+x)*4+3]>100) points.push([x,y]);
+    return createTextPositions(points,canvas.width,canvas.height,COUNT);
+}
+
+export function createVisuals(renderer, initialScale) {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050510);
+    const data = createParticleData();
+    const {positions:textPos,halfWidth:textHalfWidth} = sampleMessage();
+    const geo = new THREE.BufferGeometry();
+    for (const [name,array,stride] of [
+        ['position',data.position,3], ['aBurstOffset',data.burstOffset,3], ['aTextPosition',textPos,3],
+        ['color',data.color,3], ['size',data.size,1], ['aSeed',data.seed,1], ['aDelay',data.delay,1]
+    ]) geo.setAttribute(name,new THREE.BufferAttribute(array,stride));
+    geo.computeBoundingSphere();
+const heartU = {
+    uTime: { value: 0 }, uPhase: { value: 0 }, uProgress: { value: 0 },
+    uFlash: { value: 0 }, uEnergy: { value: 0 }, uTextGlow: { value: 0 },
+    uPixelRatio: { value: renderer.getPixelRatio() }, uHeartScale: { value: initialScale }
+};
+
+const heartMat = new THREE.ShaderMaterial({
+    uniforms: heartU,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+        attribute float size; attribute vec3 color; attribute vec3 aBurstOffset;
+        attribute vec3 aTextPosition; attribute float aSeed; attribute float aDelay;
+        varying vec3 vC; varying float vSpark;
+        uniform float uTime; uniform float uPhase; uniform float uProgress;
+        uniform float uFlash; uniform float uEnergy; uniform float uTextGlow; uniform float uPixelRatio; uniform float uHeartScale;
+        float easeOutCubic(float t) { return 1.0 - pow(1.0 - t, 3.0); }
+        float easeInOutCubic(float t) { return t < 0.5 ? 4.0*t*t*t : 1.0 - pow(-2.0*t + 2.0, 3.0) / 2.0; }
+        mat2 rot(float a) { float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
+        void main() {
+            vC = color; vSpark = step(0.86, aSeed); vec3 heartPosition = position * uHeartScale; vec3 burstPosition = heartPosition + aBurstOffset; vec3 p = heartPosition; float burstMix = 0.0;
+            if (uPhase > 1.5 && uPhase < 2.5) {
+                float localP = clamp((uProgress - aDelay * 0.13) / 0.87, 0.0, 1.0);
+                burstMix = easeOutCubic(localP); p = mix(heartPosition, burstPosition, burstMix);
+            } else if (uPhase > 2.5 && uPhase < 3.5) {
+                burstMix = 1.0; p = burstPosition;
+                float drift = sin(uTime * (1.5 + aSeed) + aSeed * 19.0) * 0.08;
+                p += normalize(burstPosition + vec3(0.01)) * drift;
+            } else if (uPhase > 3.5 && uPhase < 4.5) {
+                float localP = clamp((uProgress - aDelay * 0.12) / 0.88, 0.0, 1.0);
+                float m = easeInOutCubic(localP); p = mix(burstPosition, aTextPosition, m);
+                float arc = sin(m * 3.14159265); p.y += arc * (aSeed - 0.5) * 1.5;
+                p.xz = rot(arc * (aSeed - 0.5) * 1.8) * p.xz;
+            } else if (uPhase > 4.5 && uPhase < 5.5) {
+                p = aTextPosition; p.z += sin(uTime*2.2 + aSeed*20.0) * 0.055;
+            } else if (uPhase > 5.5 && uPhase < 6.5) {
+                float localP = clamp((uProgress - aDelay * 0.08) / 0.92, 0.0, 1.0);
+                float back = easeInOutCubic(localP); p = mix(aTextPosition, heartPosition, back);
+                float swirl = sin(back * 3.14159265); float turns = (0.62 + aSeed * 1.0) * 6.2831853;
+                p.xz = rot(swirl * turns) * p.xz;
+                p.y += sin((back * 3.2 + aSeed * 5.0) * 6.2831853) * swirl * 0.24;
+            }
+            float hero = vSpark * (0.55 + uEnergy * 1.65);
+            float textBoost = uTextGlow * 0.30; vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            float pointScale = 1.0 + uFlash * 0.75 + hero * uEnergy + textBoost;
+            gl_PointSize = min(40.0 * uPixelRatio, size * pointScale * (150.0 * uPixelRatio / max(0.5, -mv.z)));
+            gl_Position = projectionMatrix * mv;
+        }`,
+    fragmentShader: `
+        varying vec3 vC; varying float vSpark; uniform float uTime; uniform float uFlash;
+        uniform float uEnergy; uniform float uTextGlow;
+        void main() {
+            float d = distance(gl_PointCoord, vec2(0.5)); if (d > 0.5) discard;
+            float a = 1.0 - smoothstep(0.0, 0.49, d); float g = exp(-d * 6.0);
+            float shimmer = 1.02 + sin(uTime*1.5 + vC.r*20.0)*0.04;
+            vec3 c = vC + vec3(0.5, 0.25, 0.7)*g*0.55;
+            c = mix(c, vec3(1.0, 0.91, 1.0), clamp(uFlash, 0.0, 1.0) * 0.82);
+            c += vec3(0.55, 0.20, 0.65) * vSpark * uEnergy * 0.75;
+            c = mix(c, vec3(1.0, 0.68, 0.91) + vec3(g*0.22), clamp(uTextGlow,0.0,1.0)*0.72);
+            gl_FragColor = vec4(c, a * shimmer * (1.0 + uEnergy*0.12));
+        }`
+});
+
+const heart = new THREE.Points(geo, heartMat); heart.position.y = 0.8; scene.add(heart);
+heart.frustumCulled = false; // GPU 爆散范围超出静态几何包围球，不能用旧范围剔除。
+
+const SC2 = 900;
+const sg = new THREE.BufferGeometry();
+const sp = new Float32Array(SC2*3), ss = new Float32Array(SC2), sc = new Float32Array(SC2*3);
+for (let n=0; n<SC2; n++) {
+    const r = 12+Math.random()*35, ta = Math.random()*Math.PI*2, pa = Math.acos(2*Math.random()-1);
+    sp[n*3]=r*Math.sin(pa)*Math.cos(ta); sp[n*3+1]=r*Math.cos(pa)*0.55; sp[n*3+2]=r*Math.sin(pa)*Math.sin(ta)-8;
+    ss[n] = 0.015+Math.random()*0.07; const tc = Math.random()*0.4;
+    sc[n*3]=0.27+tc*0.26; sc[n*3+1]=0.27+tc*0.13; sc[n*3+2]=0.53+tc*0.47;
+}
+sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+sg.setAttribute('size', new THREE.BufferAttribute(ss, 1));
+sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+const starU = { uGlow: { value: 0 }, uPixelRatio: { value: renderer.getPixelRatio() } };
+const stars = new THREE.Points(sg, new THREE.ShaderMaterial({
+    uniforms: starU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float size; attribute vec3 color; varying vec3 vC; uniform float uGlow; uniform float uPixelRatio; void main(){vC=color; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=size*(1.0+uGlow*0.7)*(110.0*uPixelRatio/max(0.5,-mv.z)); gl_Position=projectionMatrix*mv;}`,
+    fragmentShader: `varying vec3 vC; uniform float uGlow; void main(){float d=distance(gl_PointCoord,vec2(0.5)); if(d>0.5)discard; vec3 c=vC*(1.0+uGlow*2.1); gl_FragColor=vec4(c,exp(-d*8.0)*(0.4+uGlow*0.24));}`
+}));
+scene.add(stars);
+
+const gg = new THREE.RingGeometry(2.5, 6, 64); const gu = { uTime: { value: 0 } };
+const gm = new THREE.Mesh(gg, new THREE.ShaderMaterial({
+    uniforms: gu, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader: `varying vec2 vUv; uniform float uTime; void main(){float d=length(vUv-0.5)*2.0; float a=exp(-d*2.5)*0.07+sin(uTime*0.3)*0.015; gl_FragColor=vec4(0.27,0.13,0.67,a);}`
+}));
+gm.position.set(0, -3.2, -2); gm.rotation.x = -0.3; scene.add(gm);
+
+const shock = new THREE.Mesh(
+    new THREE.RingGeometry(0.92, 1.0, 128),
+    new THREE.MeshBasicMaterial({ color: 0xffa6ec, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+);
+shock.position.set(0, 0.8, 0.25); shock.scale.setScalar(0.05); shock.visible = false; scene.add(shock);
+
+const glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = 128;
+const gctx = glowCanvas.getContext('2d'); const grad = gctx.createRadialGradient(64,64,0,64,64,64);
+grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.18, 'rgba(255,220,247,.92)');
+grad.addColorStop(0.48, 'rgba(255,105,210,.30)'); grad.addColorStop(1, 'rgba(120,70,255,0)');
+gctx.fillStyle = grad; gctx.fillRect(0,0,128,128);
+const glowTex = new THREE.CanvasTexture(glowCanvas);
+const flashSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+flashSprite.position.set(0, 0.8, 1.0); flashSprite.scale.set(0.1,0.1,1); scene.add(flashSprite);
+
+
+    // Raycasting is CPU-side: keep a non-rendered proxy at the same scale as the shader.
+    const hitTarget = new THREE.Points(geo,heartMat);
+    return {scene,heart,heartU,stars,starU,gu,shock,flashSprite,textHalfWidth,hitTarget};
+}
