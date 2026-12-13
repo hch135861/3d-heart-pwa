@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY,cropPortraitRaster,BUILTIN_PORTRAIT_PATH} from '../assets/luobu-portrait.v7.3.mjs';
+import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY,cropPortraitRaster,BUILTIN_PORTRAIT_PATH} from '../assets/luobu-portrait.v7.4.mjs';
 const w=8,h=10,rgba=new Uint8Array(w*h*4);
 for(let y=1;y<9;y++)for(let x=2;x<6;x++){const k=(y*w+x)*4;rgba.set([25+x*40,80+y*12,180,255],k);}
 const p=samplePortrait(rgba,w,h,50000,()=>.5);
@@ -37,4 +37,17 @@ assert.equal(close.rgba.length,3*6*4);
 assert.ok(close.rgba.every((v,i)=>i%4!==3||v===255));
 assert.equal(samplePortrait(close.rgba,close.width,close.height,1000).positions.length,3000);
 assert.equal(cropPortraitRaster({rgba:new Uint8Array(4),width:1,height:1},'closeup').width,1);
-assert.equal(BUILTIN_PORTRAIT_PATH,'./luobu-portrait-builtin.v7.3.webp');
+assert.equal(BUILTIN_PORTRAIT_PATH,'./luobu-portrait-builtin.v7.4.webp');
+
+// Fixed left-of-center close-up for the supplied complete photograph, with no change to its full frame.
+const landscape={width:512,height:373,rgba:new Uint8ClampedArray(512*373*4).fill(255),builtinCloseup:{left:.075,top:.02,right:.56,bottom:.84}};
+assert.equal(cropPortraitRaster(landscape,'full'),landscape);
+const subject=cropPortraitRaster(landscape,'closeup');
+assert.equal(subject.crop.x,38);assert.equal(subject.crop.y,7);
+assert.equal(subject.width,249);assert.equal(subject.height,307);
+assert.ok(subject.crop.x+subject.width<landscape.width);
+assert.equal(landscape.rgba.length,512*373*4);
+const frame=portraitLayout(390,844,50,12,512/373,1);
+const visibleWorld=2*Math.tan(50*Math.PI/360)*12;
+const projectedWidth=frame.height*(512/373)*844/visibleWorld;
+assert.ok(projectedWidth>=390*.93&&projectedWidth<=390*.941);
