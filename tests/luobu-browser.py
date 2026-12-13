@@ -61,9 +61,11 @@ async def main() -> None:
                 assert await page.locator('body').get_attribute('data-portrait-preset') == 'rose'
                 assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
                 if name == 'desktop':
-                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v7.5.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');const old=await m.loadBuiltinPortrait('cutout');return {full:[full.width,full.height],crop:close.crop,old:[old.width,old.height],hasTransparency:old.rgba.some((x,i)=>i%4===3&&x===0)};}""")
+                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v7.6.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');const old=await m.loadBuiltinPortrait('cutout');return {full:[full.width,full.height],crop:close.crop,old:[old.width,old.height],hasTransparency:old.rgba.some((x,i)=>i%4===3&&x===0),focus:full.focus,oldFocus:old.focus,croppedFocus:close.focus};}""")
                     assert frame['full'] == [512,373], frame
                     assert frame['old'] == [280,364] and frame['hasTransparency'], frame
+                    assert frame['focus']['cx'] == .28 and frame['oldFocus']['cx'] == .47, frame
+                    assert 0 < frame['croppedFocus']['cx'] < 1, frame
                     assert frame['crop']['x'] == 38 and frame['crop']['y'] == 7, frame
                     assert frame['crop']['width'] == 249 and frame['crop']['height'] == 307, frame
                 assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')===null")
@@ -74,7 +76,7 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v7.5.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v7.6.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -117,7 +119,7 @@ async def main() -> None:
                             const galaxyDiff=difference(galaxy,star),starDiff=difference(star,message);
                             const galaxySeam=difference(galaxy,galaxyStart),starSeam=difference(star,starStart);
                             // Synthetic RGBA only: no personal portrait is stored in source or CI.
-                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.5.mjs');
+                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.6.mjs');
                             const rgba=new Uint8Array(32*64*4);
                             for(let y=4;y<60;y++)for(let x=4;x<28;x++){
                                 const k=(y*32+x)*4;rgba.set(x<16?[240,25,35,255]:[25,70,240,255],k);
@@ -327,6 +329,7 @@ async def main() -> None:
                         await page.screenshot(path=str(OUT / f'{name}-synthetic-portrait-landscape.png'))
                         await page.set_viewport_size({'width':width,'height':height})
                     await page.locator('#pause').click()
+                    assert await page.locator('body').get_attribute('data-paused') == 'false'
                     await page.wait_for_function("document.body.dataset.state==='textHold'",timeout=30000)
                     await page.wait_for_function("document.body.dataset.state==='idle'",timeout=30000)
                     await page.locator('#settings').click()

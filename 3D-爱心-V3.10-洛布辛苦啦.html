@@ -9,12 +9,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="洛布辛苦啦">
     <meta name="description" content="送给洛布的一颗心：五万颗星尘散开，汇成一句洛布辛苦啦。">
-    <meta name="app-version" content="7.5-luobu">
+    <meta name="app-version" content="7.6-luobu">
     <title>3D 爱心 · 洛布辛苦啦</title>
     <link rel="manifest" href="./luobu.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="./assets/luobu.v7.5.css">
+    <link rel="stylesheet" href="./assets/luobu.v7.6.css">
     <style>html,body{margin:0;background:#050510;color:#f9dcec} [hidden]{display:none!important}</style>
     <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
@@ -27,7 +27,7 @@
     <button id="retry" type="button" hidden>重新加载</button>
 </div>
 <header id="topbar">
-    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V7.5 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
+    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V7.6 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
     <div class="utilities" aria-label="爱心设置、分享与安装">
         <button id="settings" type="button" disabled aria-label="星光设置">设置</button>
         <button id="share" type="button" aria-label="分享这颗爱心">分享</button>
@@ -114,7 +114,7 @@ window.heartLoadTimer = setTimeout(() => window.showHeartError(
     location.protocol === 'file:' ? '请通过网站链接打开；本地预览需要 HTTP 服务。' : '星光还没准备好，请检查网络后重新加载。'
 ), 15000);
 </script>
-<script type="module" src="./assets/luobu.v7.5.mjs"></script>
-<script src="./assets/luobu-pwa.v7.5.js" defer></script>
+<script type="module" src="./assets/luobu.v7.6.mjs"></script>
+<script src="./assets/luobu-pwa.v7.6.js" defer></script>
 </body>
 </html>
