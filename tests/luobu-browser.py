@@ -58,10 +58,12 @@ async def main() -> None:
                 assert await page.locator('#portrait-play').is_enabled()
                 assert await page.locator('body').get_attribute('data-portrait-source') == 'builtin'
                 assert await page.locator('body').get_attribute('data-portrait-frame') == '512x373'
+                assert await page.locator('body').get_attribute('data-portrait-preset') == 'rose'
                 assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
                 if name == 'desktop':
-                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v7.4.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');return {full:[full.width,full.height],crop:close.crop};}""")
+                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v7.5.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');const old=await m.loadBuiltinPortrait('cutout');return {full:[full.width,full.height],crop:close.crop,old:[old.width,old.height],hasTransparency:old.rgba.some((x,i)=>i%4===3&&x===0)};}""")
                     assert frame['full'] == [512,373], frame
+                    assert frame['old'] == [280,364] and frame['hasTransparency'], frame
                     assert frame['crop']['x'] == 38 and frame['crop']['y'] == 7, frame
                     assert frame['crop']['width'] == 249 and frame['crop']['height'] == 307, frame
                 assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')===null")
@@ -72,7 +74,7 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v7.4.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v7.5.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -115,7 +117,7 @@ async def main() -> None:
                             const galaxyDiff=difference(galaxy,star),starDiff=difference(star,message);
                             const galaxySeam=difference(galaxy,galaxyStart),starSeam=difference(star,starStart);
                             // Synthetic RGBA only: no personal portrait is stored in source or CI.
-                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.4.mjs');
+                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.5.mjs');
                             const rgba=new Uint8Array(32*64*4);
                             for(let y=4;y<60;y++)for(let x=4;x<28;x++){
                                 const k=(y*32+x)*4;rgba.set(x<16?[240,25,35,255]:[25,70,240,255],k);
@@ -251,6 +253,23 @@ async def main() -> None:
                     await page.screenshot(path=str(OUT / 'mobile-builtin-full-photo.png'))
                     await page.wait_for_function("document.body.dataset.state==='textHold'",timeout=30000)
                     await page.wait_for_function("document.body.dataset.state==='idle'",timeout=30000)
+                if reduced == 'reduce':
+                    # Re-select the original transparent portrait without replacing either source.
+                    await page.locator('#settings').click()
+                    await page.locator('#pref-portraitPreset').select_option('cutout')
+                    await page.locator('#pref-portraitCrop').select_option('full')
+                    await page.locator('#pref-portraitHold').select_option('5')
+                    await page.locator('#settings-apply').click()
+                    assert await page.locator('body').get_attribute('data-portrait-preset') == 'cutout'
+                    await page.reload()
+                    await page.wait_for_function("document.body.dataset.ready === 'true'",timeout=60000)
+                    assert await page.locator('body').get_attribute('data-portrait-preset') == 'cutout'
+                    assert await page.locator('body').get_attribute('data-portrait-frame') == '280x364'
+                    await page.locator('#portrait-play').click()
+                    await page.wait_for_function("document.body.dataset.state==='hold'",timeout=30000)
+                    await page.wait_for_timeout(200)
+                    await page.screenshot(path=str(OUT / 'mobile-builtin-transparent-portrait.png'))
+                    await page.wait_for_function("document.body.dataset.state==='idle'",timeout=30000)
                 if name in ('desktop','reduced'):
                     # Upload a locally generated transparent PNG, verify persistence and the real story.
                     synthetic = await page.evaluate("""() => {
@@ -262,8 +281,16 @@ async def main() -> None:
                     await page.locator('#settings').click()
                     await page.locator('#portrait-file').set_input_files({'name':'synthetic-portrait.png','mimeType':'image/png','buffer':base64.b64decode(synthetic)})
                     await page.wait_for_function("document.body.dataset.portraitSource==='local'",timeout=15000)
+                    await page.wait_for_function("document.getElementById('pref-portraitPreset').value==='local'",timeout=15000)
                     await page.wait_for_function("document.getElementById('pref-choreography').value==='portrait'",timeout=15000)
                     assert await page.locator('#portrait-preview').is_visible()
+                    if name == 'desktop':
+                        await page.locator('#pref-portraitPreset').select_option('cutout')
+                        await page.locator('#settings-apply').click()
+                        assert await page.locator('body').get_attribute('data-portrait-preset') == 'cutout'
+                        assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')!==null")
+                        await page.locator('#settings').click()
+                        await page.locator('#pref-portraitPreset').select_option('local')
                     await page.locator('#pref-portraitStyle').select_option('faithful')
                     await page.locator('#pref-portraitHold').select_option('8')
                     await page.locator('#pref-portraitCrop').select_option('closeup')
@@ -416,6 +443,19 @@ async def main() -> None:
                 await page.wait_for_function("document.getElementById('connection-status').textContent.includes('离线 · 星光已保存')", timeout=15000)
                 assert await page.locator('body').get_attribute('data-portrait-source') == 'builtin'
                 assert await page.locator('#portrait-play').is_enabled()
+                # Both exact versioned image files are available offline and can be selected.
+                if name == 'mobile':
+                    await page.locator('#settings').click()
+                    await page.locator('#pref-portraitPreset').select_option('cutout')
+                    await page.locator('#settings-apply').click()
+                    assert await page.locator('body').get_attribute('data-portrait-preset') == 'cutout'
+                    await page.reload()
+                    await page.wait_for_function("document.body.dataset.ready === 'true'",timeout=60000)
+                    assert await page.locator('body').get_attribute('data-portrait-preset') == 'cutout'
+                    await page.locator('#settings').click()
+                    await page.locator('#pref-portraitPreset').select_option('rose')
+                    await page.locator('#settings-apply').click()
+                    assert await page.locator('body').get_attribute('data-portrait-preset') == 'rose'
                 assert not errors, errors
                 reports.append({'case': name, 'result': 'PASS', 'checks': ['50k particles', 'story', 'studio preferences', 'PNG capture', 'focus mode', 'local persistence', 'pause', 'context recovery', 'install dialog', 'share fallback', 'offline reload']})
                 await context.close()

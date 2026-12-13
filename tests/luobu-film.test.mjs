@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {filmSize,chooseFilmMime,filmExtension,createFilmRecorder} from '../assets/luobu-film.v7.4.mjs';
-import {starPoint,CHOREOGRAPHIES} from '../assets/luobu-interaction.v7.4.mjs';
+import {filmSize,chooseFilmMime,filmExtension,createFilmRecorder} from '../assets/luobu-film.v7.5.mjs';
+import {starPoint,CHOREOGRAPHIES} from '../assets/luobu-interaction.v7.5.mjs';
 assert.deepEqual(filmSize(1080,1920),{width:606,height:1080});
 assert.deepEqual(filmSize(1920,1080),{width:1080,height:606});
 assert.deepEqual(filmSize(390,844),{width:390,height:844});
