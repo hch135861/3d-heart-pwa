@@ -55,6 +55,10 @@ async def main() -> None:
                 await page.wait_for_function("document.body.dataset.ready === 'true'", timeout=60000)
                 assert await page.locator('body').get_attribute('data-particles') == '50000'
                 assert await page.locator('#replay').is_enabled()
+                assert await page.locator('#portrait-play').is_enabled()
+                assert await page.locator('body').get_attribute('data-portrait-source') == 'builtin'
+                assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
+                assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')===null")
                 await page.wait_for_timeout(200)
                 await page.screenshot(path=str(OUT / f'{name}-heart.png'))
                 if reduced == 'reduce':
@@ -62,7 +66,7 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v7.2.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v7.3.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -105,7 +109,7 @@ async def main() -> None:
                             const galaxyDiff=difference(galaxy,star),starDiff=difference(star,message);
                             const galaxySeam=difference(galaxy,galaxyStart),starSeam=difference(star,starStart);
                             // Synthetic RGBA only: no personal portrait is stored in source or CI.
-                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.2.mjs');
+                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.3.mjs');
                             const rgba=new Uint8Array(32*64*4);
                             for(let y=4;y<60;y++)for(let x=4;x<28;x++){
                                 const k=(y*32+x)*4;rgba.set(x<16?[240,25,35,255]:[25,70,240,255],k);
@@ -157,6 +161,7 @@ async def main() -> None:
                 # Studio settings, PNG capture, theme persistence and custom message.
                 await page.locator('#settings').click()
                 assert await page.locator('#settings-dialog').is_visible()
+                await page.locator('#pref-choreography').select_option('classic')
                 await page.locator('#pref-theme').select_option('gold')
                 await page.locator('#pref-message').fill('谢谢洛布')
                 await page.locator('#pref-quality').select_option('eco')
@@ -231,6 +236,13 @@ async def main() -> None:
                 await page.locator('#pause').click()
                 await page.wait_for_function("document.body.dataset.state === 'idle'", timeout=60000)
                 await page.locator('#reset-view').click()
+                if reduced == 'reduce':
+                    # The shipped source is ready without upload. Quick play selects portrait.
+                    await page.locator('#portrait-play').click()
+                    await page.wait_for_function("document.body.dataset.state==='hold'",timeout=30000)
+                    assert await page.locator('body').get_attribute('data-portrait-source') == 'builtin'
+                    await page.wait_for_function("document.body.dataset.state==='textHold'",timeout=30000)
+                    await page.wait_for_function("document.body.dataset.state==='idle'",timeout=30000)
                 if name in ('desktop','reduced'):
                     # Upload a locally generated transparent PNG, verify persistence and the real story.
                     synthetic = await page.evaluate("""() => {
@@ -241,11 +253,12 @@ async def main() -> None:
                     }""")
                     await page.locator('#settings').click()
                     await page.locator('#portrait-file').set_input_files({'name':'synthetic-portrait.png','mimeType':'image/png','buffer':base64.b64decode(synthetic)})
-                    await page.wait_for_function("document.body.dataset.portraitReady==='true'",timeout=15000)
+                    await page.wait_for_function("document.body.dataset.portraitSource==='local'",timeout=15000)
                     await page.wait_for_function("document.getElementById('pref-choreography').value==='portrait'",timeout=15000)
                     assert await page.locator('#portrait-preview').is_visible()
                     await page.locator('#pref-portraitStyle').select_option('faithful')
                     await page.locator('#pref-portraitHold').select_option('8')
+                    await page.locator('#pref-portraitCrop').select_option('closeup')
                     await page.locator('#portrait-capture').click()
                     await page.locator('#snapshot-result').wait_for(state='visible',timeout=15000)
                     await page.wait_for_function("document.getElementById('snapshot-preview').naturalWidth>0")
@@ -266,6 +279,8 @@ async def main() -> None:
                     assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
                     assert await page.locator('body').get_attribute('data-portrait-hold') == '8'
                     assert await page.locator('body').get_attribute('data-portrait-style') == 'faithful'
+                    assert await page.locator('body').get_attribute('data-portrait-source') == 'local'
+                    assert await page.locator('body').get_attribute('data-portrait-crop') == 'closeup'
                     await page.locator('#replay').click()
                     await page.wait_for_function("document.body.dataset.state==='hold'",timeout=30000)
                     assert '她的样子' in await page.locator('#chapter-label').text_content()
@@ -281,9 +296,12 @@ async def main() -> None:
                     await page.wait_for_function("document.body.dataset.state==='idle'",timeout=30000)
                     await page.locator('#settings').click()
                     await page.locator('#portrait-delete').click()
-                    assert await page.locator('body').get_attribute('data-portrait-ready') == 'false'
+                    assert await page.locator('body').get_attribute('data-portrait-ready') == 'true'
+                    assert await page.locator('body').get_attribute('data-portrait-source') == 'builtin'
                     assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')===null")
-                    assert await page.locator('#pref-choreography').input_value() == 'classic'
+                    assert await page.locator('#pref-choreography').input_value() == 'portrait'
+                    await page.locator('#pref-choreography').select_option('classic')
+                    await page.locator('#pref-portraitCrop').select_option('full')
                     await page.locator('#settings-apply').click()
                 if name == 'desktop':
                     # Exercise the real desktop gesture and new choreography; the date stays local.
@@ -388,6 +406,8 @@ async def main() -> None:
                 await page.reload()
                 await page.wait_for_function("document.body.dataset.ready === 'true'", timeout=60000)
                 await page.wait_for_function("document.getElementById('connection-status').textContent.includes('离线 · 星光已保存')", timeout=15000)
+                assert await page.locator('body').get_attribute('data-portrait-source') == 'builtin'
+                assert await page.locator('#portrait-play').is_enabled()
                 assert not errors, errors
                 reports.append({'case': name, 'result': 'PASS', 'checks': ['50k particles', 'story', 'studio preferences', 'PNG capture', 'focus mode', 'local persistence', 'pause', 'context recovery', 'install dialog', 'share fallback', 'offline reload']})
                 await context.close()

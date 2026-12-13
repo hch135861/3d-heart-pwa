@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v7.2.mjs';
+import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v7.3.mjs';
 assert.equal(Object.keys(THEMES).length,5);
 assert.deepEqual(normalizePreferences(null),DEFAULTS);
 assert.deepEqual(normalizePreferences({theme:'__proto__',motion:'full',quality:'bad',speed:9,hold:0,ambient:NaN,loop:'true'}),DEFAULTS);
@@ -37,3 +37,7 @@ assert.equal(normalizePreferences({}).portraitStyle,'faithful');
 assert.equal(normalizePreferences({portraitHold:8,portraitStyle:'stardust'}).portraitHold,8);
 assert.equal(normalizePreferences({portraitStyle:'invalid',portraitHold:999}).portraitStyle,'faithful');
 assert.equal(normalizePreferences({portraitHold:999}).portraitHold,5);
+
+assert.equal(normalizePreferences({}).portraitCrop,'full');
+assert.equal(normalizePreferences({portraitCrop:'closeup'}).portraitCrop,'closeup');
+assert.equal(normalizePreferences({portraitCrop:'invalid'}).portraitCrop,'full');

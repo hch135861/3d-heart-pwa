@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY} from '../assets/luobu-portrait.v7.2.mjs';
+import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY,cropPortraitRaster,BUILTIN_PORTRAIT_PATH} from '../assets/luobu-portrait.v7.3.mjs';
 const w=8,h=10,rgba=new Uint8Array(w*h*4);
 for(let y=1;y<9;y++)for(let x=2;x<6;x++){const k=(y*w+x)*4;rgba.set([25+x*40,80+y*12,180,255],k);}
 const p=samplePortrait(rgba,w,h,50000,()=>.5);
@@ -26,3 +26,15 @@ assert.deepEqual(stableA.radii,stableB.radii);
 assert.ok(portraitLayout(390,844,50,12,.5,.7,50000,'faithful').pointSize>=portraitLayout(390,844,50,12,.5,.7,50000,'stardust').pointSize);
 const black=new Uint8Array(8*8*4);for(let k=3;k<black.length;k+=4)black[k]=255;
 assert.ok(samplePortrait(black,8,8,1000).colors.every(x=>x===0));
+
+const fullRaster={rgba,width:w,height:h,url:'original'};
+assert.equal(cropPortraitRaster(fullRaster,'full'),fullRaster);
+const close=cropPortraitRaster(fullRaster,'closeup');
+assert.equal(close.width,3);assert.equal(close.height,6);
+assert.equal(close.url,'original');
+assert.equal(fullRaster.width,8);assert.equal(fullRaster.height,10);
+assert.equal(close.rgba.length,3*6*4);
+assert.ok(close.rgba.every((v,i)=>i%4!==3||v===255));
+assert.equal(samplePortrait(close.rgba,close.width,close.height,1000).positions.length,3000);
+assert.equal(cropPortraitRaster({rgba:new Uint8Array(4),width:1,height:1},'closeup').width,1);
+assert.equal(BUILTIN_PORTRAIT_PATH,'./luobu-portrait-builtin.v7.3.webp');
