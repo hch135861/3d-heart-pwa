@@ -1,7 +1,7 @@
 name: Check Luobu Heart
 on:
   push:
-    branches: [main, improve/luobu-v4.0]
+    branches: [main, improve/luobu-v4.1]
   pull_request:
     paths:
       - 'luobu.html'
@@ -14,14 +14,14 @@ permissions:
   contents: read
 jobs:
   browser:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.14
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Source and offline regression tests
         run: |
-          node --check assets/luobu.v4.0.mjs
-          node --check assets/luobu-pwa.v4.0.js
+          node --check assets/luobu.v4.1.mjs
+          node --check assets/luobu-pwa.v4.1.js
           node --check service-worker.js
           node tests/check-luobu.mjs
           node --test tests/bus-worker.test.mjs
@@ -36,7 +36,7 @@ jobs:
         if: always()
         run: |
           mkdir -p test-results
-          git archive --format=zip HEAD -o test-results/luobu-v4.0-source.zip
+          git archive --format=zip HEAD -o test-results/luobu-v4.1-source.zip
       - name: Save screenshots and results
         if: always()
         uses: actions/upload-artifact@v4

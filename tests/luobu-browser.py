@@ -57,6 +57,43 @@ async def main() -> None:
                 await page.wait_for_timeout(200)
                 await page.screenshot(path=str(OUT / f'{name}-heart.png'))
                 if reduced == 'reduce':
+                    # Render the real ambient layer in isolation and inspect GPU pixels.
+                    # A center hole, hard radial edge, or camera-dependent plane would fail.
+                    ambient = await page.evaluate("""async () => {
+                        const THREE = await import('./vendor/three.module.js');
+                        const {createVisuals} = await import('./assets/luobu-scene.v4.1.mjs');
+                        const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
+                        try {
+                            r.setSize(80,160,false);
+                            const {scene} = createVisuals(r,0.2);
+                            for (const child of scene.children)
+                                child.visible = child.name === 'ambient-nebula';
+                            const camera = new THREE.PerspectiveCamera(50,0.5,0.1,100);
+                            camera.position.z = 12;
+                            const gl = r.getContext();
+                            const sample = (x,y) => {
+                                const pixel = new Uint8Array(4);
+                                gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+                                return pixel[2];
+                            };
+                            const read = () => [80,100,120,150].map(y=>sample(40,y));
+                            r.render(scene,camera);
+                            const front = read();
+                            camera.position.set(5,3,-7); camera.lookAt(0,0,0);
+                            r.render(scene,camera);
+                            const rotated = read();
+                            r.setSize(160,80,false);
+                            camera.aspect=2; camera.updateProjectionMatrix();
+                            r.render(scene,camera);
+                            const landscape=[40,50,60,75].map(y=>sample(80,y));
+                            return {front,rotated,landscape};
+                        } finally { r.dispose(); r.forceContextLoss(); }
+                    }""")
+                    for view in ('front','rotated','landscape'):
+                        values = ambient[view]
+                        assert all(a >= b for a,b in zip(values,values[1:])), ambient
+                        assert values[0] > values[-1] + 3, ambient
+                    assert ambient['front'] == ambient['rotated'], ambient
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
