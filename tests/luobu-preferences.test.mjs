@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v7.6.mjs';
+import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v7.7.mjs';
 assert.equal(Object.keys(THEMES).length,5);
 assert.deepEqual(normalizePreferences(null),DEFAULTS);
 assert.deepEqual(normalizePreferences({theme:'__proto__',motion:'full',quality:'bad',speed:9,hold:0,ambient:NaN,loop:'true'}),DEFAULTS);
@@ -33,15 +33,29 @@ assert.equal(normalizePreferences({meteors:'true'}).meteors,false);
 
 assert.equal(normalizePreferences({choreography:'portrait'}).choreography,'portrait');
 
-assert.equal(normalizePreferences({}).portraitStyle,'faithful');
+assert.equal(normalizePreferences({}).portraitStyle,'stardust');
 assert.equal(normalizePreferences({portraitHold:8,portraitStyle:'stardust'}).portraitHold,8);
-assert.equal(normalizePreferences({portraitStyle:'invalid',portraitHold:999}).portraitStyle,'faithful');
+assert.equal(normalizePreferences({portraitStyle:'invalid',portraitHold:999}).portraitStyle,'stardust');
 assert.equal(normalizePreferences({portraitHold:999}).portraitHold,5);
 
 assert.equal(normalizePreferences({}).portraitCrop,'full');
 assert.equal(normalizePreferences({portraitCrop:'closeup'}).portraitCrop,'closeup');
 assert.equal(normalizePreferences({portraitCrop:'invalid'}).portraitCrop,'full');
 
-assert.equal(normalizePreferences({}).portraitPreset,'auto');
+assert.equal(normalizePreferences({}).portraitPreset,'cutout');
 for(const preset of ['rose','cutout','local'])assert.equal(normalizePreferences({portraitPreset:preset}).portraitPreset,preset);
-assert.equal(normalizePreferences({portraitPreset:'unknown'}).portraitPreset,'auto');
+assert.equal(normalizePreferences({portraitPreset:'unknown'}).portraitPreset,'cutout');
+
+assert.equal(DEFAULTS.choreography,'portrait');
+for(const preset of ['auto','rose']){
+ store.set(STORAGE_KEY,JSON.stringify({choreography:'classic',portraitStyle:'faithful',portraitPreset:preset,theme:'gold',message:'谢谢洛布',portraitHold:12}));
+ const migrated=loadPreferences(storage);
+ assert.equal(migrated.choreography,'portrait');assert.equal(migrated.portraitStyle,'stardust');assert.equal(migrated.portraitPreset,'cutout');
+ assert.equal(migrated.theme,'gold');assert.equal(migrated.message,'谢谢洛布');assert.equal(migrated.portraitHold,12);
+ assert.equal(JSON.parse(store.get(STORAGE_KEY)).defaultsRevision,2);
+ const chosen={...migrated,choreography:'classic',portraitStyle:'faithful',portraitPreset:'rose'};
+ assert.equal(savePreferences(storage,chosen),true);assert.deepEqual(loadPreferences(storage),chosen);
+}
+store.set(STORAGE_KEY,JSON.stringify({portraitPreset:'local',choreography:'orbit',portraitStyle:'faithful'}));
+assert.equal(loadPreferences(storage).portraitPreset,'local');assert.equal(loadPreferences(storage).choreography,'orbit');
+console.log('PASS: transparent glowing portrait defaults, legacy migration and subsequent manual choices');

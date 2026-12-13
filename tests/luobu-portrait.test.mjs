@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY,cropPortraitRaster,BUILTIN_PORTRAIT_PATH,BUILTIN_PORTRAITS,resolvePortraitPreset} from '../assets/luobu-portrait.v7.6.mjs';
+import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY,cropPortraitRaster,BUILTIN_PORTRAIT_PATH,BUILTIN_PORTRAITS,resolvePortraitPreset} from '../assets/luobu-portrait.v7.7.mjs';
 const w=8,h=10,rgba=new Uint8Array(w*h*4);
 for(let y=1;y<9;y++)for(let x=2;x<6;x++){const k=(y*w+x)*4;rgba.set([25+x*40,80+y*12,180,255],k);}
 const p=samplePortrait(rgba,w,h,50000,()=>.5);
@@ -54,7 +54,7 @@ assert.ok(projectedWidth>=390*.93&&projectedWidth<=390*.941);
 
 assert.equal(BUILTIN_PORTRAITS.rose,'./luobu-portrait-builtin.v7.4.webp');
 assert.equal(BUILTIN_PORTRAITS.cutout,'./luobu-portrait-builtin.v7.3.webp');
-assert.equal(resolvePortraitPreset('auto',{rose:true,cutout:true}),'rose');
+assert.equal(resolvePortraitPreset('auto',{rose:true,cutout:true}),'cutout');
 assert.equal(resolvePortraitPreset('auto',{rose:true,local:true}),'local');
 assert.equal(resolvePortraitPreset('cutout',{rose:true,cutout:true,local:true}),'cutout');
 assert.equal(resolvePortraitPreset('rose',{cutout:true}),'cutout');
@@ -76,3 +76,6 @@ assert.equal(focused.positions.length,150000);
 assert.deepEqual(focused.colors,balanced.colors);
 const croppedFocus=cropPortraitRaster({...landscape,focus:{cx:.28,cy:.31,rx:.13,ry:.23}},'closeup');
 assert.ok(Math.abs((croppedFocus.focus.cx*croppedFocus.width+croppedFocus.crop.x)/landscape.width-.28)<1e-10);
+
+assert.equal(resolvePortraitPreset('cutout',{rose:true,cutout:true,local:true}),'cutout');
+assert.equal(resolvePortraitPreset('cutout',{rose:true}),'rose');

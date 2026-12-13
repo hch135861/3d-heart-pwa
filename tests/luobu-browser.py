@@ -57,11 +57,12 @@ async def main() -> None:
                 assert await page.locator('#replay').is_enabled()
                 assert await page.locator('#portrait-play').is_enabled()
                 assert await page.locator('body').get_attribute('data-portrait-source') == 'builtin'
-                assert await page.locator('body').get_attribute('data-portrait-frame') == '512x373'
-                assert await page.locator('body').get_attribute('data-portrait-preset') == 'rose'
+                assert await page.locator('body').get_attribute('data-portrait-frame') == '280x364'
+                assert await page.locator('body').get_attribute('data-portrait-preset') == 'cutout'
                 assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
+                assert await page.locator('body').get_attribute('data-portrait-style') == 'stardust'
                 if name == 'desktop':
-                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v7.6.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');const old=await m.loadBuiltinPortrait('cutout');return {full:[full.width,full.height],crop:close.crop,old:[old.width,old.height],hasTransparency:old.rgba.some((x,i)=>i%4===3&&x===0),focus:full.focus,oldFocus:old.focus,croppedFocus:close.focus};}""")
+                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v7.7.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');const old=await m.loadBuiltinPortrait('cutout');return {full:[full.width,full.height],crop:close.crop,old:[old.width,old.height],hasTransparency:old.rgba.some((x,i)=>i%4===3&&x===0),focus:full.focus,oldFocus:old.focus,croppedFocus:close.focus};}""")
                     assert frame['full'] == [512,373], frame
                     assert frame['old'] == [280,364] and frame['hasTransparency'], frame
                     assert frame['focus']['cx'] == .28 and frame['oldFocus']['cx'] == .47, frame
@@ -76,7 +77,7 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v7.6.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v7.7.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -119,7 +120,7 @@ async def main() -> None:
                             const galaxyDiff=difference(galaxy,star),starDiff=difference(star,message);
                             const galaxySeam=difference(galaxy,galaxyStart),starSeam=difference(star,starStart);
                             // Synthetic RGBA only: no personal portrait is stored in source or CI.
-                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.6.mjs');
+                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.7.mjs');
                             const rgba=new Uint8Array(32*64*4);
                             for(let y=4;y<60;y++)for(let x=4;x<28;x++){
                                 const k=(y*32+x)*4;rgba.set(x<16?[240,25,35,255]:[25,70,240,255],k);
@@ -208,6 +209,13 @@ async def main() -> None:
                 await page.locator('#settings-apply').click()
                 assert await page.locator('body').get_attribute('data-theme') == 'classic'
                 assert await page.locator('body').get_attribute('data-message') == '洛布辛苦啦'
+                assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
+                assert await page.locator('body').get_attribute('data-portrait-preset') == 'cutout'
+                assert await page.locator('body').get_attribute('data-portrait-style') == 'stardust'
+                # Also retain the original classic-animation regression.
+                await page.locator('#settings').click()
+                await page.locator('#pref-choreography').select_option('classic')
+                await page.locator('#settings-apply').click()
                 await page.locator('#replay').click()
                 await page.wait_for_function("document.body.dataset.state === 'textHold'", timeout=60000)
                 if reduced == 'reduce':
@@ -247,7 +255,10 @@ async def main() -> None:
                 await page.wait_for_function("document.body.dataset.state === 'idle'", timeout=60000)
                 await page.locator('#reset-view').click()
                 if reduced == 'reduce':
-                    # The shipped source is ready without upload. Quick play selects portrait.
+                    # Both sources remain selectable; explicitly test the full rose photo.
+                    await page.locator('#settings').click()
+                    await page.locator('#pref-portraitPreset').select_option('rose')
+                    await page.locator('#settings-apply').click()
                     await page.locator('#portrait-play').click()
                     await page.wait_for_function("document.body.dataset.state==='hold'",timeout=30000)
                     assert await page.locator('body').get_attribute('data-portrait-source') == 'builtin'

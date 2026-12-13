@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createRippleBank,normalizeDate,anniversaryInfo,CHOREOGRAPHIES} from '../assets/luobu-interaction.v7.6.mjs';
-import {cueNotes,createSoundEngine} from '../assets/luobu-audio.v7.6.mjs';
+import {createRippleBank,normalizeDate,anniversaryInfo,CHOREOGRAPHIES} from '../assets/luobu-interaction.v7.7.mjs';
+import {cueNotes,createSoundEngine} from '../assets/luobu-audio.v7.7.mjs';
 const b=createRippleBank();
 assert.equal(b.pulses.length,16);
 assert.equal(b.push(NaN,0),false);assert.equal(b.push(2,0),false);assert.equal(b.push(0,0,0),false);
