@@ -110,7 +110,7 @@ async def main() -> None:
                 await context.set_offline(True)
                 await page.reload()
                 await page.wait_for_function("document.body.dataset.ready === 'true'", timeout=60000)
-                assert '离线' in await page.locator('#connection-status').text_content()
+                await page.wait_for_function("document.getElementById('connection-status').textContent.includes('离线 · 星光已保存')", timeout=15000)
                 assert not errors, errors
                 reports.append({'case': name, 'result': 'PASS', 'checks': ['50k particles', 'story', 'pause', 'context recovery', 'install dialog', 'share fallback', 'offline reload']})
                 await context.close()
