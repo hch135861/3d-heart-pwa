@@ -7,18 +7,28 @@ const read = path => readFile(new URL(path, root), 'utf8');
 const html = await read('luobu.html');
 const named = '3D-爱心-V3.10-洛布辛苦啦.html';
 assert.equal(html, await read(named));
-const app = await read('assets/luobu.v3.13.mjs');
-const pwa = await read('assets/luobu-pwa.v3.13.js');
-const css = await read('assets/luobu.v3.13.css');
-for (const pattern of [/const LOVE_TEXT = '洛布辛苦啦'/, /const COUNT = 50000/,
-    /TEXT_FIXED_WORLD_WIDTH = 7\.44/, /visibilitychange/, /cancelAnimationFrame/,
-    /pointercancel/, /prefers-reduced-motion/, /webglcontextlost/, /syncButtons/]) assert.match(app, pattern);
-assert.doesNotMatch(app, /clock\.getElapsedTime|clearTimeout\(tmr\)/);
-assert.match(app, /if \(!reducedMotion \|\| burstState !== 'idle'\) rafId/);
-assert.match(html, /3\.13-luobu/);
-assert.match(pwa, /const VERSION = '3\.13-luobu'/);
-assert.match(css, /safe-area-inset-bottom/);
-assert.match(pwa, /controllerchange/);
+const app = await read('assets/luobu.v4.0.mjs');
+const core = await read('assets/luobu-core.v4.0.mjs');
+const scene = await read('assets/luobu-scene.v4.0.mjs');
+const pwa = await read('assets/luobu-pwa.v4.0.js');
+const css = await read('assets/luobu.v4.0.css');
+for (const pattern of [/visibilitychange/, /cancelAnimationFrame/, /pointercancel/, /prefers-reduced-motion/, /webglcontextlost/, /syncButtons/, /createFrameClock/, /uHeartScale/]) assert.match(app,pattern);
+assert.match(core,/COUNT = 50000/);
+assert.match(core,/TEXT_FIXED_WORLD_WIDTH = 7\.44/);
+assert.match(core,/LOVE_TEXT = '洛布辛苦啦'/);
+assert.match(scene,/position \* uHeartScale/);
+assert.doesNotMatch(app,/\.needsUpdate|idleFrameDebt/);
+assert.match(html,/4\.0-luobu/);
+assert.match(pwa,/const VERSION = '4\.0-luobu'/);
+assert.match(css,/safe-area-inset-bottom/);
+assert.match(pwa,/controllerchange/);
+const {spawnSync} = await import('node:child_process');
+const {fileURLToPath} = await import('node:url');
+for (const path of ['assets/luobu.v4.0.mjs','assets/luobu-core.v4.0.mjs','assets/luobu-scene.v4.0.mjs','assets/luobu-pwa.v4.0.js','service-worker.js']) {
+    const result = spawnSync(process.execPath,['--check',fileURLToPath(new URL(path,root))],{encoding:'utf8'});
+    assert.equal(result.status,0,result.stderr);
+}
+await import('./luobu-core.test.mjs');
 // CI validates all local URLs against the real checkout. Unit-only mode uses worker fixtures.
 const fixtures = process.argv.includes('--unit-fixtures');
 if (!fixtures) {
@@ -79,12 +89,12 @@ for (const name of ['heart-pwa-v3.12-bus21', 'heart-pwa-%2Fother-app%2F-old', 'u
 assert.match(await (await request('./luobu.html')).text(), /洛布辛苦啦/);
 serverStatus = 503; assert.equal((await request('./luobu.html')).status, 200); serverStatus = 200;
 online = false;
-for (const path of ['./luobu.html', './' + named, './luobu.html?v=3.13']) {
-    const response = await request(path); assert.equal(response.status, 200); assert.match(await response.text(), /3\.13-luobu/);
+for (const path of ['./luobu.html', './' + named, './luobu.html?v=4.0']) {
+    const response = await request(path); assert.equal(response.status, 200); assert.match(await response.text(), /4\.0-luobu/);
 }
 const home = await (await request('./index.html')).text();
 assert.match(home, /const LOVE_TEXT = 'I LOVE YOU'/); assert.doesNotMatch(home, /洛布辛苦啦/);
-for (const path of ['./vendor/three.module.js', './assets/luobu.v3.13.css', './assets/luobu.v3.13.mjs', './assets/luobu-pwa.v3.13.js'])
+for (const path of ['./vendor/three.module.js', './assets/luobu.v4.0.css', './assets/luobu.v4.0.mjs', './assets/luobu-pwa.v4.0.js', './assets/luobu-core.v4.0.mjs', './assets/luobu-scene.v4.0.mjs', './assets/luobu.v3.13.mjs'])
     assert.equal((await request(path, 'cors')).status, 200);
 assert.equal((await request('./never-cached.html')).status, 503);
 assert.equal((await request('./unknown.js', 'cors')).status, 503);
@@ -93,5 +103,5 @@ assert.equal(await request('https://example.test/other-app/page.html'), undefine
 assert.equal(await request('https://other.test/page.html'), undefined);
 assert.equal(await request('./luobu.html', 'cors', 'POST'), undefined);
 let version; handlers.get('message')({ data: { type: 'HEART_VERSION' }, ports: [{ postMessage(data) { version = data.version; } }] });
-assert.equal(version, '3.13-luobu');
+assert.equal(version, '4.0-luobu');
 console.log('PASS: source invariants, entry equality, offline assets, failed install safety, scoped cache isolation, query URLs, 503 fallback, bus routing, version messages.');

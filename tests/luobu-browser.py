@@ -62,10 +62,17 @@ async def main() -> None:
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
                 await page.locator('#replay').click()
                 await page.wait_for_function("document.body.dataset.state === 'textHold'", timeout=60000)
+                if reduced == 'reduce':
+                    await page.wait_for_timeout(180)
+                    draws = await page.evaluate('window.__draws')
+                    await page.wait_for_timeout(250)
+                    assert await page.evaluate('window.__draws') == draws, 'Static reduced-motion message must not redraw'
                 await page.locator('#pause').click()
                 assert await page.locator('#pause').get_attribute('aria-pressed') == 'true'
                 assert await page.locator('#replay').is_disabled()
+                draws = await page.evaluate('window.__draws')
                 await page.wait_for_timeout(250)
+                assert await page.evaluate('window.__draws') == draws, 'Paused animation must not redraw'
                 assert await page.locator('body').get_attribute('data-state') == 'textHold'
                 await page.screenshot(path=str(OUT / f'{name}-text.png'))
                 if mobile:
