@@ -1,0 +1,158 @@
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { width: 100%; height: 100%; background: #050510; }
+        body {
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+            position: fixed;
+            width: 100%; height: 100%;
+            width: 100dvi; height: 100dvb;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+        [hidden] { display: none !important; }
+        button { font: inherit; cursor: pointer; touch-action: manipulation; }
+        button:focus-visible, canvas:focus-visible { outline: 2px solid #ffc6e9; outline-offset: -3px; }
+        button:disabled { opacity: .5; cursor: default; }
+        #hud { position: fixed; z-index: 10; left: max(12px, env(safe-area-inset-left));
+            right: max(12px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+            text-align: center; pointer-events: none; }
+        .actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+        .actions button, #retry { min-height: 44px; padding: 9px 16px; border-radius: 24px;
+            color: #f9dcec; background: rgba(23,15,37,.76); border: 1px solid rgba(255,195,229,.24);
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); pointer-events: auto; }
+        #replay { background: rgba(92,34,83,.65); }
+        #retry { margin-top: 22px; }
+        #loading.error { pointer-events: auto; }
+        #loading.error p { opacity: .9; line-height: 1.8; max-width: 80vw; letter-spacing: 1px; }
+        #loading.error .loader-heart { animation: none; }
+        .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
+            clip-path: inset(50%); white-space: nowrap; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+        #loading {
+            position: fixed; inset: 0; z-index: 100;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            background: #050510; color: #fff;
+            transition: opacity 0.65s ease-out; pointer-events: none;
+        }
+        #loading.hide { opacity: 0; }
+        .loader-heart { font-size: 48px; animation: pulse 1.2s ease-in-out infinite; }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.6; }
+            50% { transform: scale(1.15); opacity: 1; }
+        }
+        #loading p { margin-top: 14px; font-size: 12px; letter-spacing: 3px; opacity: 0.25; font-weight: 300; }
+        #install-hint { color: #bd9eb6; font-size: 11px; line-height: 1.7;
+            margin: 0 auto 10px; max-width: 100%; letter-spacing: 1px; }
+/* V7.6: keep the scene unobstructed and controls within safe areas. */
+body { overscroll-behavior: none; color: #f9dcec; }
+canvas { position: absolute; inset: 0; z-index: 0; }
+#topbar { position: fixed; z-index: 10; top: max(14px, env(safe-area-inset-top));
+    left: max(18px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right));
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+.brand { display: grid; gap: 5px; }
+.brand strong { color: #f9dcec; font-size: 13px; font-weight: 500; letter-spacing: 3px; }
+.brand small { color: #ad95b3; font-size: 10px; letter-spacing: 1px; }
+.utilities { display: flex; gap: 5px; pointer-events: auto; }
+.utilities button { min-height: 44px; min-width: 44px; padding: 8px 10px;
+    border: 1px solid rgba(255,195,229,.14); border-radius: 50px;
+    background: rgba(14,10,27,.6); color: #d7bddb; font-size: 12px; }
+.actions button { transition: background .2s ease, transform .2s ease; }
+.actions button:active:not(:disabled), .utilities button:active { transform: scale(.96); }
+.actions button:hover:not(:disabled) { background: rgba(103,43,98,.8); }
+#replay { min-width: 112px; }
+body[data-state="text"], body[data-state="textHold"] { --hud-opacity: .55; }
+#install-hint { color: #c9afc6; font-size: 12px; }
+#hud .actions, #install-hint { opacity: var(--hud-opacity, 1); transition: opacity .35s; }
+#hud:focus-within .actions, #hud:hover .actions { opacity: 1; }
+#update-ready { display: block; pointer-events: auto; margin: 0 auto 10px; min-height: 44px;
+    border: 1px solid #825b83; border-radius: 24px; background: #291b36; color: #ffe1f0; padding: 10px 18px; }
+#feedback { position: fixed; z-index: 120; top: calc(76px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    max-width: min(90vw, 420px); width: max-content; padding: 11px 18px; border-radius: 18px;
+    background: #251a32; border: 1px solid #694865; color: #ffe4f3; font-size: 13px; line-height: 1.6; text-align: center; }
+dialog { margin: auto; width: min(88vw, 410px); border: 1px solid #634362; border-radius: 24px;
+    padding: 26px; color: #f9dcec; background: #130f21; box-shadow: 0 24px 90px #0008; }
+dialog::backdrop { background: rgba(2,2,10,.72); backdrop-filter: blur(8px); }
+dialog h2 { font-size: 20px; font-weight: 500; letter-spacing: 1px; margin-bottom: 16px; }
+dialog p { font-size: 14px; color: #c8b4ca; line-height: 1.9; white-space: pre-line; }
+dialog input { width: 100%; margin-top: 16px; padding: 12px; background: #080710; border: 1px solid #634362;
+    border-radius: 10px; color: #ffe3f2; font-size: 16px; user-select: text; -webkit-user-select: text; }
+dialog form { margin-top: 22px; text-align: right; }
+dialog button { min-height: 44px; border: 1px solid #795375; border-radius: 24px; color: #ffe3f2;
+    padding: 9px 22px; background: #4e294d; }
+@media (max-width: 360px) { .actions { gap: 6px; } .actions button { padding: 9px 12px; } }
+@media (max-height: 460px) { #topbar { top: max(8px, env(safe-area-inset-top)); } #install-hint { margin-bottom: 5px; } }
+@media (prefers-reduced-motion: reduce) { .actions button, #hud .actions, #install-hint { transition: none; } }
+
+
+/* Keep controls legible at narrow sizes and when the message is displayed. */
+@media (max-width: 320px) { .actions button { min-width: 0; padding-inline: 10px; font-size: 12px; } .brand strong { letter-spacing: 1px; } }
+@media (prefers-reduced-motion: reduce) { .actions button:active, .utilities button:active { transform: none; } }
+
+/* Star studio: all secondary controls stay out of the main scene. */
+#settings-dialog {width:min(calc(100% - 24px),460px);max-height:calc(100% - 24px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;padding:20px;text-align:left;}
+.settings-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.settings-head small{font-size:10px;letter-spacing:1.7px;color:#bba8ca;}
+.settings-head h2{margin:5px 0 0;font-size:23px;}
+#settings-dialog .settings-intro{margin:12px 0 18px;}
+#settings-dialog form{margin:0;text-align:left;}
+#settings-dialog fieldset{border:1px solid #48354f;border-radius:16px;padding:13px;margin-bottom:15px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px;align-items:center;}
+#settings-dialog legend{padding:0 7px;color:#f0cfe6;font-size:14px;}
+#settings-dialog label{font-size:13px;color:#e7d3e5;}
+#settings-dialog label small{display:block;color:#b59fb9;font-size:11px;margin-top:3px;}
+#settings-dialog select,#settings-dialog input[type=text]{width:100%;min-width:0;min-height:44px;border:1px solid #604965;border-radius:10px;background:#0e0a1a;color:#ffe3f2;padding:8px;font:inherit;font-size:16px;margin:0;}
+#settings-dialog input[type=checkbox]{appearance:auto;accent-color:#db95cc;width:20px;height:20px;margin:0;padding:0;flex:none;}
+#settings-dialog .switch-row{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:12px;border-top:1px solid #ffffff0d;padding-top:5px;}
+.presets,.studio-tools{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1;}
+#settings-dialog .presets button,#settings-dialog .studio-tools button,#settings-close{font-size:12px;padding:8px 13px;background:#24172c;border-color:#654b68;}
+#settings-dialog .settings-footer{background:#130f21;padding:12px 0 4px;}
+#render-summary{font-size:11px;letter-spacing:.3px;color:#b7a1c1;margin:-8px 0 15px;}
+#settings-apply{width:100%;font-weight:600;}
+#settings-note{min-height:1.4em;margin-top:8px;font-size:12px;}
+#snapshot-result{margin-top:12px;border:1px solid #604965;border-radius:14px;padding:10px;text-align:center;}
+#snapshot-preview{display:block;max-width:100%;max-height:300px;margin:0 auto 10px;object-fit:contain;border-radius:8px;user-select:auto;-webkit-user-select:auto;}
+#snapshot-download{display:inline-block;color:#ffd9f0;padding:12px;text-decoration:underline;}
+#focus-controls{position:fixed;z-index:12;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;gap:6px;}
+#focus-controls button{min-height:44px;padding:8px 12px;border-radius:24px;border:1px solid #795375;background:#171020b5;color:#f5d8ec;font-size:12px;}
+body[data-focus=true] #topbar,body[data-focus=true] #hud{display:none;}
+body[data-motion=reduced] .loader-heart,body[data-motion=reduced] .actions button{animation:none;transition:none;}
+@media(max-width:360px){#topbar{gap:6px;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));}.utilities{gap:3px}.utilities button{padding-inline:6px}.brand strong{letter-spacing:1.5px}#settings-dialog{padding:15px}.settings-head small{letter-spacing:.8px}}
+@media(max-height:460px){#settings-dialog{padding:14px}.settings-head h2{font-size:19px}}
+
+#settings-dialog input[type=date]{width:100%;min-width:0;min-height:44px;padding:7px;font:inherit;font-size:16px;margin:0;}
+#sound-preview{grid-column:1/-1;font-size:12px;background:#24172c;} 
+#anniversary-badge{color:#e9bddc;letter-spacing:.4px;font-size:10px;}
+body[data-gesture=ripple] canvas{cursor:crosshair;}
+
+/* Universe cinema: export UI never enters the canvas capture. */
+#chapter-label{color:#c6dcff;letter-spacing:1px;font-size:10px;}
+#film-panel{position:fixed;z-index:120;top:calc(76px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:#150f24ed;border:1px solid #76577f;border-radius:18px;padding:10px 14px;color:#ffe9f7;text-align:center;}
+#film-status{font-size:12px;line-height:1.6;margin:0 0 6px;}
+.film-actions{display:flex;gap:6px;justify-content:center;}
+.film-actions button,#film-close{min-height:44px;border:1px solid #76577f;background:#31203d;color:#ffe9f7;border-radius:20px;padding:7px 13px;font-size:12px;}
+#film-dialog{width:min(calc(100% - 24px),460px);max-height:calc(100dvh - 32px);overflow:auto;}
+#film-dialog video{display:block;background:#050510;width:100%;max-height:50dvh;object-fit:contain;border-radius:12px;margin:12px 0;}
+#film-dialog p{margin:8px 0;font-size:12px;}
+#film-download{display:block;color:#fff0fa;text-align:center;border:1px solid #875b86;background:#4f2a59;border-radius:22px;padding:12px;margin-top:12px;text-decoration:none;}
+
+/* Local portrait source stays in the studio, never in the share URL. */
+#settings-dialog .portrait-settings{grid-template-columns:minmax(0,1fr);}
+#portrait-file{max-width:100%;width:100%;min-width:0;min-height:44px;color:#f5e0f4;}
+#portrait-file::file-selector-button{background:#31203d;color:#fff0fa;border:1px solid #76577f;border-radius:18px;padding:10px;margin-right:8px;}
+#portrait-preview{max-width:100%;max-height:190px;object-fit:contain;justify-self:center;border-radius:10px;background:#050510;}
+#portrait-note{font-size:12px;line-height:1.5;}
+#portrait-delete{font-size:12px;}
+
+#portrait-capture {flex:1;font-size:13px;min-height:44px;}
+#portrait-preview {max-height:240px;}
+
+/* The direct portrait action avoids opening the studio to start her story. */
+#portrait-play{background:rgba(85,39,71,.70);color:#ffe0ee;}
+@media(max-width:400px){.actions{gap:5px;}.actions button{padding-inline:12px;}#replay{min-width:92px;}}
+@media(max-width:340px){.actions button{padding-inline:8px;font-size:12px;}#replay{min-width:76px;}}
+
+#pref-portraitPreset{min-height:44px;width:100%;}
