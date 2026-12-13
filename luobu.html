@@ -9,12 +9,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="洛布辛苦啦">
     <meta name="description" content="送给洛布的一颗心：五万颗星尘散开，汇成一句洛布辛苦啦。">
-    <meta name="app-version" content="4.1-luobu">
+    <meta name="app-version" content="5.0-luobu">
     <title>3D 爱心 · 洛布辛苦啦</title>
     <link rel="manifest" href="./luobu.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-    <link rel="stylesheet" href="./assets/luobu.v4.1.css">
+    <link rel="stylesheet" href="./assets/luobu.v5.0.css">
     <style>html,body{margin:0;background:#050510;color:#f9dcec} [hidden]{display:none!important}</style>
     <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
@@ -27,8 +27,9 @@
     <button id="retry" type="button" hidden>重新加载</button>
 </div>
 <header id="topbar">
-    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V4.1 · 星光准备中</small></div>
-    <div class="utilities" aria-label="分享与安装">
+    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V5.0 · 星光准备中</small></div>
+    <div class="utilities" aria-label="爱心设置、分享与安装">
+        <button id="settings" type="button" disabled aria-label="星光设置">设置</button>
         <button id="share" type="button" aria-label="分享这颗爱心">分享</button>
         <button id="install" type="button" aria-label="把爱心添加到主屏幕">安装</button>
     </div>
@@ -42,6 +43,34 @@
         <button id="pause" type="button" aria-pressed="false" disabled>暂停</button>
     </div>
 </div>
+<div id="focus-controls" hidden><button id="exit-focus" type="button">退出沉浸</button><button id="focus-play" type="button">播放心意</button><button id="focus-pause" type="button" aria-pressed="false">暂停</button></div>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+ <div class="settings-head"><div><small>LUOBU · STARLIGHT STUDIO</small><h2 id="settings-title">星光设置</h2></div><button id="settings-close" type="button" aria-label="关闭设置">关闭</button></div>
+ <p class="settings-intro">为洛布定制一颗心。所有设置仅保存在此设备。</p>
+ <p id="render-summary" aria-label="当前渲染配置"></p>
+ <form id="settings-form">
+  <fieldset><legend>视觉与心意</legend>
+   <label for="pref-theme">星光主题</label><select id="pref-theme"><option value="classic">经典星光 · 青蓝粉</option><option value="aurora">极光之境 · 青绿蓝</option><option value="rose">玫瑰心动 · 粉红</option><option value="gold">暖金晨曦 · 金橙</option><option value="moon">月光银蓝 · 冷白蓝</option></select>
+   <label for="pref-message">粒子文字 <small>最多 12 个字符</small></label><input id="pref-message" type="text" autocomplete="off" spellcheck="false" placeholder="洛布辛苦啦" maxlength="24">
+   <div class="presets" aria-label="快捷心意"><button type="button" data-message="洛布辛苦啦">原版</button><button type="button" data-message="谢谢你，洛布">感谢</button><button type="button" data-message="愿星光伴你">星光</button><button type="button" data-message="洛布，晚安">晚安</button></div>
+   <label for="pref-ambient">背景星云</label><select id="pref-ambient"><option value="0">关闭 · 纯净背景</option><option value="0.5">微光</option><option value="1">经典</option><option value="1.5">浓郁</option></select>
+   <label class="switch-row"><span>星空粒子</span><input id="pref-stars" type="checkbox"></label>
+  </fieldset>
+  <fieldset><legend>动画与性能</legend>
+   <label for="pref-motion">动态效果</label><select id="pref-motion"><option value="system">跟随系统</option><option value="quiet">静谧 · 减少动画</option></select>
+   <label for="pref-quality">画质</label><select id="pref-quality"><option value="auto">智能 · 自适应</option><option value="eco">节能 · 30 FPS 上限</option><option value="high">高清 · 60 FPS 上限</option></select>
+   <label for="pref-speed">动画节奏</label><select id="pref-speed"><option value="0.75">舒缓</option><option value="1">经典</option><option value="1.25">轻快</option></select>
+   <label for="pref-hold">文字停留</label><select id="pref-hold"><option value="2.2">2.2 秒</option><option value="4">4 秒</option><option value="7">7 秒</option></select>
+   <label class="switch-row"><span>自动旋转</span><input id="pref-rotate" type="checkbox"></label>
+   <label class="switch-row"><span>循环播放 <small>静谧模式下停用</small></span><input id="pref-loop" type="checkbox"></label>
+   <label class="switch-row"><span>轻触震动 <small>设备支持时</small></span><input id="pref-haptics" type="checkbox"></label>
+  </fieldset>
+  <div class="studio-tools"><button id="snapshot" type="button">星光留影</button><button id="enter-focus" type="button">沉浸模式</button><button id="settings-reset" type="button">恢复默认</button></div>
+  <div id="snapshot-result" hidden><img id="snapshot-preview" alt="当前粒子爱心画面"><a id="snapshot-download" download="luobu-starlight.png">保存 PNG</a><p>也可长按图片保存。</p></div>
+  <p id="settings-note" role="status"></p>
+  <div class="settings-footer"><button id="settings-apply" type="submit">保存设置</button></div>
+ </form>
+</dialog>
 <p id="story-status" class="sr-only" role="status" aria-live="polite"></p>
 <p id="feedback" role="status" aria-live="polite" hidden></p>
 <dialog id="info-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-message">
@@ -62,7 +91,7 @@ window.heartLoadTimer = setTimeout(() => window.showHeartError(
     location.protocol === 'file:' ? '请通过网站链接打开；本地预览需要 HTTP 服务。' : '星光还没准备好，请检查网络后重新加载。'
 ), 15000);
 </script>
-<script type="module" src="./assets/luobu.v4.1.mjs"></script>
-<script src="./assets/luobu-pwa.v4.1.js" defer></script>
+<script type="module" src="./assets/luobu.v5.0.mjs"></script>
+<script src="./assets/luobu-pwa.v5.0.js" defer></script>
 </body>
 </html>

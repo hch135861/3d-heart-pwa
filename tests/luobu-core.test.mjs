@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { COUNT, TEXT_FIXED_WORLD_WIDTH, createFrameClock, createParticleData, createTextPositions, heartScaleForViewport } from '../assets/luobu-core.v4.1.mjs';
+import { COUNT, TEXT_FIXED_WORLD_WIDTH, createFrameClock, createParticleData, createTextPositions, heartScaleForViewport } from '../assets/luobu-core.v5.0.mjs';
 const seeded = () => { let x=12345; return () => { x=(Math.imul(1664525,x)+1013904223)>>>0; return x/4294967296; }; };
 for (const hz of [60,90,120,144,240]) {
     const clock = createFrameClock(); let draws=0,time=0;
