@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v7.0.mjs';
+import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v7.1.mjs';
 assert.equal(Object.keys(THEMES).length,5);
 assert.deepEqual(normalizePreferences(null),DEFAULTS);
 assert.deepEqual(normalizePreferences({theme:'__proto__',motion:'full',quality:'bad',speed:9,hold:0,ambient:NaN,loop:'true'}),DEFAULTS);
@@ -30,3 +30,5 @@ assert.equal(normalizePreferences({sound:'true'}).sound,false);
 assert.equal(DEFAULTS.meteors,false);
 assert.equal(normalizePreferences({choreography:'journey',meteors:true}).choreography,'journey');
 assert.equal(normalizePreferences({meteors:'true'}).meteors,false);
+
+assert.equal(normalizePreferences({choreography:'portrait'}).choreography,'portrait');

@@ -4,6 +4,7 @@ Only localhost is used. Screenshots are saved under test-results/.
 """
 from __future__ import annotations
 import asyncio
+import base64
 import functools
 import http.server
 import json
@@ -61,11 +62,11 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v7.0.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v7.1.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
-                            const {scene,heart,heartU,meteors,meteorU} = createVisuals(r,0.2);
+                            const {scene,heart,heartU,meteors,meteorU,setPortrait} = createVisuals(r,0.2);
                             for (const child of scene.children)
                                 child.visible = child.name === 'ambient-nebula';
                             const camera = new THREE.PerspectiveCamera(50,0.5,0.1,100);
@@ -103,10 +104,22 @@ async def main() -> None:
                             const galaxy=shape(2,1),galaxyStart=shape(3,0),star=shape(3,1),starStart=shape(4,0),message=shape(4,1);
                             const galaxyDiff=difference(galaxy,star),starDiff=difference(star,message);
                             const galaxySeam=difference(galaxy,galaxyStart),starSeam=difference(star,starStart);
+                            // Synthetic RGBA only: no personal portrait is stored in source or CI.
+                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.1.mjs');
+                            const rgba=new Uint8Array(32*64*4);
+                            for(let y=4;y<60;y++)for(let x=4;x<28;x++){
+                                const k=(y*32+x)*4;rgba.set(x<16?[240,25,35,255]:[25,70,240,255],k);
+                            }
+                            setPortrait(samplePortrait(rgba,32,64,50000));
+                            heartU.uChoreography.value=4;heartU.uPortraitHeight.value=7;heartU.uPortraitPointSize.value=1.5;
+                            const portraitEnd=shape(2,1),portraitHold=shape(3,0),portraitText=shape(4,0);
+                            const portraitDiff=difference(portraitHold,before),portraitSeam=difference(portraitEnd,portraitHold),portraitTextSeam=difference(portraitHold,portraitText);
+                            let red=0,blue=0;
+                            for(let y=24;y<135;y++)for(let x=30;x<130;x++){const k=(y*160+x)*4;if(x<80&&portraitHold[k]>portraitHold[k+2]+20)red++;if(x>=80&&portraitHold[k+2]>portraitHold[k]+20)blue++;}
                             heart.visible=false;meteors.visible=false;r.render(scene,camera);const blank=pixels();
                             meteors.visible=true;meteorU.uTime.value=0.65;meteorU.uAspect.value=1;r.render(scene,camera);
                             const meteorDiff=difference(blank,pixels());
-                            return {front,rotated,landscape,waveDiff,restoreDiff,galaxyDiff,starDiff,galaxySeam,starSeam,meteorDiff};
+                            return {front,rotated,landscape,waveDiff,restoreDiff,galaxyDiff,starDiff,galaxySeam,starSeam,meteorDiff,portraitDiff,portraitSeam,portraitTextSeam,red,blue};
                         } finally { r.dispose(); r.forceContextLoss(); }
                     }""")
                     for view in ('front','rotated','landscape'):
@@ -119,6 +132,8 @@ async def main() -> None:
                     assert ambient['galaxyDiff'] > 10000 and ambient['starDiff'] > 10000, ambient
                     assert ambient['galaxySeam'] < 5000 and ambient['starSeam'] < 5000, ambient
                     assert ambient['meteorDiff'] > 100, ambient
+                    assert ambient['portraitDiff'] > 10000 and ambient['red'] > 100 and ambient['blue'] > 100, ambient
+                    assert ambient['portraitSeam'] < 5000 and ambient['portraitTextSeam'] < 5000, ambient
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
@@ -199,6 +214,43 @@ async def main() -> None:
                 await page.locator('#pause').click()
                 await page.wait_for_function("document.body.dataset.state === 'idle'", timeout=60000)
                 await page.locator('#reset-view').click()
+                if name in ('desktop','reduced'):
+                    # Upload a locally generated transparent PNG, verify persistence and the real story.
+                    synthetic = await page.evaluate("""() => {
+                        const c=document.createElement('canvas');c.width=100;c.height=160;const g=c.getContext('2d');
+                        g.fillStyle='#1748c9';g.beginPath();g.ellipse(50,32,25,29,0,0,Math.PI*2);g.fill();
+                        g.fillStyle='#f8bad5';g.beginPath();g.moveTo(28,59);g.lineTo(72,59);g.lineTo(94,154);g.lineTo(6,154);g.closePath();g.fill();
+                        return c.toDataURL('image/png').split(',')[1];
+                    }""")
+                    await page.locator('#settings').click()
+                    await page.locator('#portrait-file').set_input_files({'name':'synthetic-portrait.png','mimeType':'image/png','buffer':base64.b64decode(synthetic)})
+                    await page.wait_for_function("document.body.dataset.portraitReady==='true'",timeout=15000)
+                    await page.wait_for_function("document.getElementById('pref-choreography').value==='portrait'",timeout=15000)
+                    assert await page.locator('#portrait-preview').is_visible()
+                    await page.locator('#settings-apply').click()
+                    await page.reload()
+                    await page.wait_for_function("document.body.dataset.ready === 'true'",timeout=60000)
+                    assert await page.locator('body').get_attribute('data-portrait-ready') == 'true'
+                    assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
+                    await page.locator('#replay').click()
+                    await page.wait_for_function("document.body.dataset.state==='hold'",timeout=30000)
+                    assert '她的样子' in await page.locator('#chapter-label').text_content()
+                    await page.locator('#pause').click()
+                    await page.screenshot(path=str(OUT / f'{name}-synthetic-portrait.png'))
+                    if mobile:
+                        await page.set_viewport_size({'width':844,'height':390})
+                        await page.wait_for_timeout(150)
+                        await page.screenshot(path=str(OUT / f'{name}-synthetic-portrait-landscape.png'))
+                        await page.set_viewport_size({'width':width,'height':height})
+                    await page.locator('#pause').click()
+                    await page.wait_for_function("document.body.dataset.state==='textHold'",timeout=30000)
+                    await page.wait_for_function("document.body.dataset.state==='idle'",timeout=30000)
+                    await page.locator('#settings').click()
+                    await page.locator('#portrait-delete').click()
+                    assert await page.locator('body').get_attribute('data-portrait-ready') == 'false'
+                    assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')===null")
+                    assert await page.locator('#pref-choreography').input_value() == 'classic'
+                    await page.locator('#settings-apply').click()
                 if name == 'desktop':
                     # Exercise the real desktop gesture and new choreography; the date stays local.
                     await page.locator('#settings').click()
