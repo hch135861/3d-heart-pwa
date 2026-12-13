@@ -1,0 +1,397 @@
+try {
+const [THREE, { OrbitControls }, core, { createVisuals }, preference, { mountStudio }] = await Promise.all([
+    import('../vendor/three.module.js'), import('../vendor/OrbitControls.js'),
+    import('./luobu-core.v5.0.mjs'), import('./luobu-scene.v5.0.mjs'),
+    import('./luobu-preferences.v5.0.mjs'), import('./luobu-studio.v5.0.mjs')
+]);
+const { COUNT, LOVE_TEXT, clamp01, createFrameClock, heartScaleForViewport } = core;
+// Fonts are local; a stalled FontFaceSet must not block startup indefinitely.
+if (document.fonts) await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 1200))]);
+const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+let storage=null; try { storage=window.localStorage; } catch {}
+const {THEMES,loadPreferences,normalizePreferences,effectiveReducedMotion,qualityProfile}=preference;
+let prefs=loadPreferences(storage);
+let reducedMotion=effectiveReducedMotion(prefs,motionQuery.matches);
+const coarsePointer = matchMedia('(pointer: coarse)').matches;
+let profile=qualityProfile(prefs.quality,coarsePointer,devicePixelRatio);
+let pixelRatioCap=profile.cap;
+const rotateEnabled=()=>!reducedMotion && prefs.rotate;
+document.body.dataset.motion = reducedMotion ? 'reduced' : 'full';
+const BASE_CAMERA_DISTANCE = Math.hypot(12, 1.2);
+const replayButton = document.getElementById('replay');
+const resetButton = document.getElementById('reset-view');
+const pauseButton = document.getElementById('pause');
+const storyStatus = document.getElementById('story-status');
+
+const camera = new THREE.PerspectiveCamera(50, Math.max(1, innerWidth) / Math.max(1, innerHeight), 0.1, 100);
+camera.position.set(0, 1.5, 12);
+
+const renderer = new THREE.WebGLRenderer({ antialias: !coarsePointer, alpha: false, powerPreference: 'default' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatioCap));
+renderer.setSize(Math.max(1,innerWidth), Math.max(1,innerHeight), false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.5;
+document.body.appendChild(renderer.domElement);
+renderer.domElement.tabIndex = 0;
+renderer.domElement.setAttribute('role', 'img');
+renderer.domElement.setAttribute('aria-label', '送给洛布的三维粒子爱心。拖动旋转，按回车播放心意。');
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = !reducedMotion;
+controls.dampingFactor = 0.08;
+const AUTO_ROTATE_SPEED = 1.55;
+controls.autoRotate = rotateEnabled();
+controls.autoRotateSpeed = AUTO_ROTATE_SPEED;
+controls.minDistance = 3.5;
+controls.maxDistance = 60;
+controls.enablePan = false;
+controls.target.set(0, 0.3, 0);
+controls.update();
+
+document.body.dataset.particles = String(COUNT);
+const scaleForScreen = () => heartScaleForViewport(innerWidth, innerHeight, camera.fov, BASE_CAMERA_DISTANCE);
+const visuals=createVisuals(renderer,scaleForScreen());
+const {scene,heart,heartU,starU,stars,gu,shock,flashSprite,textHalfWidth:initialTextHalfWidth,hitTarget,setMessage,setAppearance} = visuals;
+let textHalfWidth=initialTextHalfWidth;
+if(prefs.message!==LOVE_TEXT){
+    try{textHalfWidth=setMessage(prefs.message);}catch{prefs={...prefs,message:LOVE_TEXT};preference.savePreferences(storage,prefs);}
+}
+setAppearance(prefs,THEMES[prefs.theme]);
+function getStoryRadius() {
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+    return Math.max(BASE_CAMERA_DISTANCE, textHalfWidth / (tan * camera.aspect * 0.84) + 0.8);
+}
+let clock = createFrameClock(profile.fps);
+let elapsed = 0, rafId = null, lastRenderedState = null;
+let burstState = 'idle', burstStart = 0, shake = 0;
+let hidden = document.hidden, paused = false, contextLost = false;
+let autoResumeAt = Infinity, studioOpen=false, autoStoryAt=prefs.loop?12:Infinity;
+let frameSamples = 0, frameTotal = 0, qualityCheckAt = 0;
+const savedCameraPos = new THREE.Vector3(); const savedTarget = new THREE.Vector3();
+const frontCameraPos = new THREE.Vector3(0, 1.5, 12); const frontTarget = new THREE.Vector3(0, 0.3, 0);
+const camTargetTmp = new THREE.Vector3(); const savedOffset = new THREE.Vector3(); const frontOffset = new THREE.Vector3();
+const camDirTmp = new THREE.Vector3(); const storyQuat = new THREE.Quaternion(); const storyStepQuat = new THREE.Quaternion();
+let savedRadius = 12, frontRadius = 12;
+function prepareStoryCamera() {
+    savedOffset.subVectors(savedCameraPos, savedTarget); frontOffset.subVectors(frontCameraPos, frontTarget); savedRadius = savedOffset.length(); frontRadius = getStoryRadius(); // 保留固定文字尺寸，只在窄屏上后移镜头防止截字
+    storyQuat.setFromUnitVectors(camDirTmp.copy(savedOffset).normalize(), frontOffset.clone().normalize());
+}
+function setStoryCamera(blendToFront, radiusOverride) {
+    const k = clamp01(blendToFront); camTargetTmp.lerpVectors(savedTarget, frontTarget, k);
+    storyStepQuat.identity().slerp(storyQuat, k); camDirTmp.copy(savedOffset).normalize().applyQuaternion(storyStepQuat);
+    const radius = radiusOverride ?? THREE.MathUtils.lerp(savedRadius, frontRadius, k); camera.position.copy(camTargetTmp).addScaledVector(camDirTmp, radius);
+    controls.target.copy(camTargetTmp); camera.up.set(0, 1, 0); camera.lookAt(camTargetTmp);
+}
+
+const DUR = { charge: 0.18, out: 0.70, hold: 0.22, text: 0.95, textHold: 2.20, back: 1.36, release: 1.10 };
+const duration = state => state==='textHold'?prefs.hold:DUR[state]/prefs.speed;
+const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+const easeInOutCubic = t => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const smootherStep = t => { t = clamp01(t); return t*t*t*(t*(t*6 - 15) + 10); };
+function syncButtons() {
+    const blocked = paused || contextLost;
+    replayButton.disabled = blocked || burstState !== 'idle';
+    resetButton.disabled = blocked || !['idle', 'release'].includes(burstState);
+    pauseButton.disabled = contextLost;
+    pauseButton.textContent = paused ? '继续' : '暂停';
+    pauseButton.setAttribute('aria-pressed', String(paused));
+    document.body.dataset.paused = String(paused);
+    document.getElementById('settings').disabled=contextLost||burstState!=='idle';
+    const focusPause=document.getElementById('focus-pause');
+    focusPause.disabled=contextLost; focusPause.textContent=paused?'继续':'暂停';
+    focusPause.setAttribute('aria-pressed',String(paused));
+    document.getElementById('focus-play').disabled=replayButton.disabled;
+    document.getElementById('focus-play').textContent=burstState==='idle'?'播放心意':'心意送达中…';
+}
+function renderStill() {
+    if (!hidden && !contextLost) renderer.render(scene, camera);
+}
+function setState(state, el) {
+    burstState = state; burstStart = el;
+    const phases = { idle:0, charge:1, out:2, hold:3, text:4, textHold:5, back:6, release:0 };
+    heartU.uPhase.value = phases[state] ?? 0; heartU.uProgress.value = 0;
+    document.body.dataset.state = state;
+    syncButtons();
+    replayButton.textContent = state === 'idle' ? '再看一次' : '心意送达中…';
+    if (state === 'idle') autoStoryAt=prefs.loop?el+12:Infinity;
+    if (state === 'textHold') storyStatus.textContent = prefs.message + ' 💗';
+    else if (state === 'charge') storyStatus.textContent = '正在为洛布汇聚星光';
+}
+function triggerBurst(event) {
+    if (burstState !== 'idle' || paused || contextLost || studioOpen) return;
+    autoStoryAt=Infinity;
+    // 清空旋转惯性，避免情书镜头被上一帧的拖动继续推走。
+    controls.autoRotate = false;
+    const damping = controls.enableDamping;
+    controls.enableDamping = false; controls.update(0); controls.enableDamping = damping;
+    savedCameraPos.copy(camera.position); savedTarget.copy(controls.target); prepareStoryCamera();
+    controls.enabled = false; autoResumeAt = Infinity;
+    setState(reducedMotion ? 'textHold' : 'charge', elapsed);
+    if (reducedMotion) { setStoryCamera(1); heart.scale.setScalar(1); }
+    // The running animation frame already owns the next callback for autoplay.
+    if(event!=='auto') startAnimation();
+    if (event !== 'auto' && !reducedMotion && prefs.haptics && navigator.vibrate) navigator.vibrate(18);
+}
+function finishReducedStory(el) {
+    camera.position.copy(frontCameraPos); controls.target.copy(frontTarget);
+    controls.enabled = true; controls.autoRotate = false; controls.update(0);
+    heartU.uTextGlow.value = 0; heart.scale.setScalar(1); setState('idle', el);
+}
+function updateBurst(el, dt) {
+    heartU.uFlash.value = 0; heartU.uEnergy.value = 0; heartU.uTextGlow.value = 0;
+    starU.uGlow.value *= Math.pow(0.90, dt*60); flashSprite.material.opacity *= Math.pow(0.78, dt*60);
+    if (burstState === 'idle') { heart.scale.setScalar(reducedMotion ? 1 : 1 + Math.sin(el*0.45)*0.006); heartU.uProgress.value = 0; return; }
+    const t = el - burstStart;
+    if (burstState === 'charge') {
+        const p = clamp01(t / duration('charge')), e = easeOutCubic(p); heartU.uProgress.value = p; heartU.uFlash.value = Math.pow(p, 3) * 0.72;
+        heartU.uEnergy.value = p * 0.34; heart.scale.setScalar(1 - 0.052 * e); flashSprite.material.opacity = p * 0.16; flashSprite.scale.setScalar(1.2 + p*1.5);
+        if (p >= 1) { setState('out', el); shock.visible = true; shock.scale.setScalar(0.08); shock.material.opacity = 0.9; flashSprite.material.opacity = 0.95; flashSprite.scale.setScalar(1.8); shake = 1.0; }
+    } else if (burstState === 'out') {
+        const p = clamp01(t / duration('out')), e = easeOutCubic(p); heartU.uProgress.value = p; heartU.uFlash.value = (1-p) * 0.95;
+        heartU.uEnergy.value = 1.0 - p*0.24; heart.scale.setScalar(0.96 + e*0.105); starU.uGlow.value = Math.max(starU.uGlow.value, (1-p)*0.95 + 0.16); const sw = easeOutCubic(p); shock.scale.setScalar(0.12 + sw * 8.6); shock.material.opacity = Math.pow(1-p, 1.7) * 0.82;
+        flashSprite.material.opacity = Math.pow(1-p, 2.2) * 0.86; flashSprite.scale.setScalar(1.8 + p*5.5); shake = Math.max(shake, (1-p) * 0.88);
+        if (p >= 1) { shock.visible = false; setState('hold', el); }
+    } else if (burstState === 'hold') {
+        const p = clamp01(t / duration('hold')); heartU.uProgress.value = p; heartU.uEnergy.value = 0.62 - p*0.12; starU.uGlow.value = Math.max(starU.uGlow.value, 0.18); heart.scale.setScalar(1.055 - p*0.012); if (p >= 1) setState('text', el);
+    } else if (burstState === 'text') {
+        const p = clamp01(t / duration('text')); setStoryCamera(easeInOutCubic(clamp01(p / 0.48))); heartU.uProgress.value = p;
+        heartU.uEnergy.value = (1-p)*0.28 + 0.12; heartU.uTextGlow.value = easeInOutCubic(p); starU.uGlow.value = Math.max(starU.uGlow.value, 0.14 + p*0.12);
+        heart.scale.setScalar(1.0); // 文字形成阶段固定整体缩放，避免文字跟随爱心放大
+        flashSprite.material.opacity = Math.sin(Math.PI*p)*0.10; flashSprite.scale.setScalar(2.0 + p*1.8); if (p >= 1) setState('textHold', el);
+    } else if (burstState === 'textHold') {
+        const p = clamp01(t / duration('textHold')); setStoryCamera(1); heartU.uProgress.value = p; heartU.uTextGlow.value = reducedMotion ? 1 : 0.92 + Math.sin(el*3.2)*0.08;
+        starU.uGlow.value = Math.max(starU.uGlow.value, 0.22); heart.scale.setScalar(1.0); // 文字停留阶段保持截图基准大小
+        if (p >= 1) { if (reducedMotion) finishReducedStory(el); else setState('back', el); }
+    } else if (burstState === 'back') {
+        const p = clamp01(t / duration('back')); setStoryCamera(1, THREE.MathUtils.lerp(frontRadius, BASE_CAMERA_DISTANCE, smootherStep(p))); heartU.uProgress.value = p; heartU.uEnergy.value = (1-p) * 0.58; heartU.uTextGlow.value = 1-p;
+        starU.uGlow.value = Math.max(starU.uGlow.value, (1-p)*0.24); heart.scale.setScalar(1.0); const finishGlow = clamp01((p - 0.82) / 0.18);
+        heartU.uFlash.value = finishGlow * 0.42; flashSprite.material.opacity = finishGlow * (1-p) * 1.8; flashSprite.scale.setScalar(0.9 + (1-p)*2.0); if (p >= 1) { setStoryCamera(1, BASE_CAMERA_DISTANCE); controls.enabled = true; controls.autoRotate = rotateEnabled(); controls.autoRotateSpeed = AUTO_ROTATE_SPEED * 0.32; setState('release', el); }
+    } else if (burstState === 'release') {
+        const p = clamp01(t / duration('release')); controls.autoRotateSpeed = AUTO_ROTATE_SPEED * (0.32 + 0.68 * smootherStep(p));
+        heartU.uProgress.value = 0; heartU.uTextGlow.value = 0; heart.scale.setScalar(1.0); heartU.uFlash.value = 0; starU.uGlow.value = Math.max(starU.uGlow.value, (1-p)*0.08);
+        if (p >= 1) { controls.autoRotateSpeed = AUTO_ROTATE_SPEED; setState('idle', el); }
+    }
+}
+
+function applyPixelRatio() {
+    const ratio = Math.min(devicePixelRatio || 1,pixelRatioCap);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    heartU.uPixelRatio.value = ratio; starU.uPixelRatio.value = ratio;
+    document.getElementById('render-summary').textContent=`50,000 粒子 · ${profile.fps} FPS 上限 · ${ratio.toFixed(2)}× 像素密度`;
+}
+function animate(timestamp) {
+    rafId = null;
+    if (hidden || paused || contextLost || studioOpen) return;
+    // Monotonic callback budget, independently measured render delta.
+    const frame = clock.tick(timestamp);
+    if (!frame) { rafId = requestAnimationFrame(animate); return; }
+    const {rawDt,dt} = frame; elapsed += dt;
+    if (burstState === 'idle' && rotateEnabled() && elapsed >= autoResumeAt) {
+        controls.autoRotate = true; autoResumeAt = Infinity;
+    }
+    if (burstState==='idle' && prefs.loop && !reducedMotion && elapsed>=autoStoryAt && activePointers.size===0) triggerBurst('auto');
+    updateBurst(elapsed, dt);
+    heartU.uTime.value = reducedMotion ? 0 : elapsed; gu.uTime.value = reducedMotion ? 0 : elapsed;
+    const starSpeed = burstState === 'out' ? 0.30 : burstState === 'text' ? 0.18 : burstState === 'textHold' ? 0.07 : 0.12;
+    if (!reducedMotion) { stars.rotation.y += dt * starSpeed; stars.rotation.x += dt * 0.03; }
+    controls.dampingFactor = 1 - Math.pow(1 - 0.08, dt * 60);
+    if (controls.enabled) controls.update(dt);
+    let sx=0, sy=0, sz=0;
+    if (!reducedMotion && shake > 0.002) {
+        const amp = 0.055 * shake;
+        sx=(Math.random()-0.5)*amp; sy=(Math.random()-0.5)*amp; sz=(Math.random()-0.5)*amp*0.35;
+        camera.position.x += sx; camera.position.y += sy; camera.position.z += sz;
+        shake *= Math.pow(0.84, dt * 60);
+    }
+    if (reducedMotion) { shock.visible = false; flashSprite.material.opacity = 0; heartU.uFlash.value = 0; }
+    // Reduced motion has only two static pictures; the active clock can advance
+    // the hold without repeatedly asking the GPU to draw an identical frame.
+    if (!reducedMotion || lastRenderedState !== burstState) {
+        renderer.render(scene,camera); lastRenderedState = burstState;
+    }
+    camera.position.x -= sx; camera.position.y -= sy; camera.position.z -= sz;
+    // 仅持续掉帧才降低像素密度，不削减五万粒子或改变文字形状。
+    if (burstState === 'idle' && rawDt < 0.2) { frameSamples++; frameTotal += rawDt; }
+    if (elapsed - qualityCheckAt > 5 && frameSamples >= 60) {
+        if (profile.adaptive && frameTotal / frameSamples > 1/38 && pixelRatioCap > 1) {
+            pixelRatioCap = Math.max(1, pixelRatioCap - 0.25); applyPixelRatio();
+        } else if (profile.adaptive && frameTotal / frameSamples < 1/57 && pixelRatioCap < profile.cap) {
+            pixelRatioCap=Math.min(profile.cap,pixelRatioCap+0.25); applyPixelRatio();
+        }
+        frameSamples = 0; frameTotal = 0; qualityCheckAt = elapsed;
+    }
+    // Reduced-motion idle is truly on-demand: no permanent render loop.
+    if (!reducedMotion || burstState !== 'idle') rafId = requestAnimationFrame(animate);
+    else clock.reset();
+}
+function stopAnimation() {
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = null; clock.reset();
+}
+function startAnimation() {
+    if (rafId === null && !hidden && !paused && !contextLost && !studioOpen) rafId = requestAnimationFrame(animate);
+}
+function resizeScene() {
+    const width = Math.max(1,innerWidth), height = Math.max(1,innerHeight);
+    camera.aspect = width/height; camera.updateProjectionMatrix();
+    const nextProfile=qualityProfile(prefs.quality,coarsePointer,devicePixelRatio);
+    if(nextProfile.cap!==profile.cap) pixelRatioCap=nextProfile.cap;
+    profile=nextProfile; applyPixelRatio(); renderer.setSize(width,height,false);
+    // All 50,000 vertices remain immutable; resize updates a single GPU uniform.
+    heartU.uHeartScale.value = scaleForScreen();
+    frontRadius = getStoryRadius();
+    if (burstState === 'textHold') setStoryCamera(1);
+    if (paused || reducedMotion) renderStill();
+}
+let resizeFrame = null;
+function requestResize() {
+    if (resizeFrame !== null) return;
+    resizeFrame = requestAnimationFrame(() => { resizeFrame = null; resizeScene(); });
+}
+addEventListener('resize', requestResize, { passive: true });
+// Mobile Safari can resize its visible viewport without a layout viewport event.
+window.visualViewport?.addEventListener('resize', requestResize, { passive: true });
+
+const raycaster = new THREE.Raycaster(); raycaster.params.Points.threshold = 0.24;
+const pointer = new THREE.Vector2(), activePointers = new Set();
+let tap = null, multiTouch = false;
+renderer.domElement.addEventListener('pointerdown', e => {
+    activePointers.add(e.pointerId);
+    if (activePointers.size > 1) { multiTouch = true; tap = null; return; }
+    tap = e.button === 0 ? { id:e.pointerId, x:e.clientX, y:e.clientY, moved:false, time:performance.now() } : null;
+}, { passive:true });
+renderer.domElement.addEventListener('pointermove', e => {
+    if (tap && e.pointerId === tap.id && Math.hypot(e.clientX-tap.x, e.clientY-tap.y) > 10) tap.moved = true;
+}, { passive:true });
+renderer.domElement.addEventListener('pointerup', e => {
+    const candidate = tap;
+    const valid = candidate && candidate.id === e.pointerId && !candidate.moved && !multiTouch &&
+        performance.now()-candidate.time < 650 && Math.hypot(e.clientX-candidate.x, e.clientY-candidate.y) <= 10;
+    activePointers.delete(e.pointerId); tap = null;
+    if (!activePointers.size) multiTouch = false;
+    if (!valid || burstState !== 'idle' || paused) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.set((e.clientX-rect.left)/rect.width*2-1, -(e.clientY-rect.top)/rect.height*2+1);
+    scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+    raycaster.setFromCamera(pointer, camera);
+    hitTarget.position.copy(heart.position);
+    hitTarget.scale.copy(heart.scale).multiplyScalar(heartU.uHeartScale.value);
+    hitTarget.updateMatrixWorld(true);
+    if (raycaster.intersectObject(hitTarget, false).length) triggerBurst();
+}, { passive:true });
+function cancelTap(e) {
+    activePointers.delete(e.pointerId); tap = null;
+    if (!activePointers.size) multiTouch = false;
+}
+renderer.domElement.addEventListener('pointercancel', cancelTap, { passive:true });
+renderer.domElement.addEventListener('lostpointercapture', cancelTap, { passive:true });
+controls.addEventListener('start', () => { controls.autoRotate = false; autoResumeAt = Infinity; });
+controls.addEventListener('change', () => {
+    if (reducedMotion && !paused && burstState === 'idle') renderStill();
+});
+controls.addEventListener('end', () => { autoResumeAt = elapsed + 3; autoStoryAt=prefs.loop?elapsed+12:Infinity; });
+replayButton.addEventListener('click', triggerBurst);
+function resetView() {
+    if (paused || !['idle', 'release'].includes(burstState)) return;
+    controls.autoRotate = false; controls.enableDamping = false; controls.update(0);
+    camera.position.copy(frontCameraPos); controls.target.copy(frontTarget);
+    controls.update(0); controls.enableDamping = !reducedMotion; controls.autoRotate = rotateEnabled();
+    autoResumeAt = Infinity;
+    if (reducedMotion) renderStill();
+}
+resetButton.addEventListener('click', resetView);
+pauseButton.addEventListener('click', () => {
+    paused = !paused;
+    controls.enabled = !paused && !contextLost && ['idle', 'release'].includes(burstState);
+    syncButtons();
+    if (paused) stopAnimation(); else startAnimation();
+});
+renderer.domElement.addEventListener('keydown', e => {
+    if (e.repeat) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); triggerBurst(); }
+    if (e.key === 'Home') { e.preventDefault(); resetView(); }
+    if (e.key.toLowerCase() === 'p') { e.preventDefault(); pauseButton.click(); }
+});
+document.addEventListener('visibilitychange', () => {
+    hidden = document.hidden; tap = null; activePointers.clear(); multiTouch = false;
+    if (hidden) stopAnimation(); else startAnimation();
+});
+addEventListener('pagehide', stopAnimation);
+addEventListener('pageshow', () => { hidden = document.hidden; startAnimation(); });
+function syncMotion() {
+    reducedMotion = effectiveReducedMotion(prefs,motionQuery.matches); shake = 0; lastRenderedState = null;
+    document.body.dataset.motion = reducedMotion ? 'reduced' : 'full';
+    controls.enableDamping = !reducedMotion;
+    controls.autoRotate = rotateEnabled() && !paused && burstState === 'idle';
+    if (reducedMotion && !['idle', 'textHold'].includes(burstState)) {
+        prepareStoryCamera(); controls.enabled = false; setState('textHold', elapsed); setStoryCamera(1); heart.scale.setScalar(1);
+    }
+    if (reducedMotion) {
+        heartU.uTime.value = 0; gu.uTime.value = 0;
+        shock.visible = false; flashSprite.material.opacity = 0; heartU.uFlash.value = 0;
+    }
+    if (paused || studioOpen) { updateBurst(elapsed,0); renderStill(); } else startAnimation();
+}
+motionQuery.addEventListener('change',syncMotion);
+renderer.domElement.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); contextLost = true; controls.enabled = false; syncButtons(); stopAnimation();
+    window.showHeartError('画面暂时中断，正在尝试恢复；也可以重新加载。');
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    controls.enabled = !studioOpen && !paused && ['idle', 'release'].includes(burstState);
+    syncButtons(); resizeScene(); renderStill();
+    const panel = document.getElementById('loading'); panel.hidden = true; panel.classList.remove('error');
+    startAnimation();
+});
+
+function applyPreferences(next) {
+    if(burstState!=='idle'||contextLost) return false;
+    const value=normalizePreferences(next);
+    if(value.message!==prefs.message) textHalfWidth=setMessage(value.message);
+    prefs=value; setAppearance(prefs,THEMES[prefs.theme]);
+    profile=qualityProfile(prefs.quality,coarsePointer,devicePixelRatio);
+    pixelRatioCap=profile.cap; clock=createFrameClock(profile.fps);
+    frameSamples=0; frameTotal=0; qualityCheckAt=elapsed;
+    applyPixelRatio(); frontRadius=getStoryRadius();
+    autoStoryAt=prefs.loop?elapsed+12:Infinity;
+    document.body.dataset.theme=prefs.theme;
+    document.body.dataset.quality=prefs.quality;
+    document.body.dataset.message=prefs.message;
+    syncMotion(); renderStill();
+    return true;
+}
+mountStudio({
+    storage, getPreferences:()=>({...prefs}), applyPreferences,
+    setOpen(open) { studioOpen=open; controls.enabled=!open&&!paused&&!contextLost&&['idle','release'].includes(burstState);
+        if(open) stopAnimation(); else startAnimation(); },
+    capture() {
+        if(contextLost||hidden) return Promise.reject(new Error('画面暂不可用'));
+        renderer.render(scene,camera);
+        // Copy immediately, while the WebGL drawing buffer is still valid.
+        const copy=document.createElement('canvas');copy.width=renderer.domElement.width;copy.height=renderer.domElement.height;
+        const context=copy.getContext('2d');
+        if(!context) return Promise.reject(new Error('无法创建图片画布'));
+        context.drawImage(renderer.domElement,0,0);
+        return new Promise((resolve,reject)=>copy.toBlob(blob=>{copy.width=copy.height=1;blob?resolve(blob):reject(new Error('无法生成图片'));},'image/png'));
+    },
+    play:()=>triggerBurst(),pause:()=>pauseButton.click()
+});
+document.body.dataset.theme=prefs.theme;
+document.body.dataset.quality=prefs.quality;
+document.body.dataset.message=prefs.message;
+applyPixelRatio();
+renderer.render(scene, camera); // 首帧真正渲染完成后才收起加载提示。
+clearTimeout(window.heartLoadTimer);
+const loading = document.getElementById('loading'); loading.classList.remove('error'); loading.classList.add('hide');
+setTimeout(() => { if (!contextLost && loading.classList.contains('hide')) loading.hidden = true; }, 700);
+syncButtons();
+document.body.dataset.state = 'idle'; document.body.dataset.ready = 'true';
+window.dispatchEvent(new Event('heartready'));
+startAnimation();
+console.log('❤️ 洛布辛苦啦 · V5.0 · 50,000 粒子');
+} catch (error) {
+    clearTimeout(window.heartLoadTimer);
+    console.error('爱心初始化失败：', error);
+    window.showHeartError('暂时无法点亮爱心。请使用支持 WebGL 的浏览器，或重新加载。');
+}

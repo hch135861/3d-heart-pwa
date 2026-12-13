@@ -61,7 +61,7 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v4.1.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v5.0.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -97,6 +97,45 @@ async def main() -> None:
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
+                # Studio settings, PNG capture, theme persistence and custom message.
+                await page.locator('#settings').click()
+                assert await page.locator('#settings-dialog').is_visible()
+                await page.locator('#pref-theme').select_option('gold')
+                await page.locator('#pref-message').fill('谢谢洛布')
+                await page.locator('#pref-quality').select_option('eco')
+                await page.locator('#pref-motion').select_option('quiet')
+                await page.locator('#pref-ambient').select_option('0.5')
+                await page.locator('#pref-stars').uncheck()
+                await page.locator('#snapshot').click()
+                await page.locator('#snapshot-preview').wait_for(state='visible',timeout=15000)
+                await page.wait_for_function("document.getElementById('snapshot-preview').naturalWidth > 0")
+                assert (await page.locator('#snapshot-download').get_attribute('href')).startswith('blob:')
+                assert await page.evaluate('''() => { const im=document.getElementById('snapshot-preview');const c=document.createElement('canvas');c.width=c.height=100;const g=c.getContext('2d');g.drawImage(im,0,0,100,100);const d=g.getImageData(0,0,100,100).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])>45)n++;return n>15; }'''), 'PNG must contain the rendered particles'
+                assert await page.locator('body').get_attribute('data-theme') == 'gold'
+                assert await page.locator('body').get_attribute('data-message') == '谢谢洛布'
+                assert await page.locator('body').get_attribute('data-quality') == 'eco'
+                assert await page.locator('body').get_attribute('data-motion') == 'reduced'
+                await page.screenshot(path=str(OUT / f'{name}-studio.png'))
+                await page.locator('#enter-focus').click()
+                assert await page.locator('#exit-focus').is_visible()
+                assert not await page.locator('#topbar').is_visible()
+                await page.locator('#focus-pause').click()
+                assert await page.locator('#focus-pause').get_attribute('aria-pressed') == 'true'
+                await page.locator('#focus-pause').click()
+                await page.locator('#exit-focus').click()
+                await page.reload()
+                await page.wait_for_function("document.body.dataset.ready === 'true'",timeout=60000)
+                assert await page.locator('body').get_attribute('data-theme') == 'gold'
+                assert await page.locator('body').get_attribute('data-message') == '谢谢洛布'
+                await page.locator('#replay').click()
+                await page.wait_for_function("document.body.dataset.state === 'textHold'",timeout=15000)
+                assert '谢谢洛布' in await page.locator('#story-status').text_content()
+                await page.wait_for_function("document.body.dataset.state === 'idle'",timeout=15000)
+                await page.locator('#settings').click()
+                await page.locator('#settings-reset').click()
+                await page.locator('#settings-apply').click()
+                assert await page.locator('body').get_attribute('data-theme') == 'classic'
+                assert await page.locator('body').get_attribute('data-message') == '洛布辛苦啦'
                 await page.locator('#replay').click()
                 await page.wait_for_function("document.body.dataset.state === 'textHold'", timeout=60000)
                 if reduced == 'reduce':
@@ -135,6 +174,17 @@ async def main() -> None:
                 await page.locator('#pause').click()
                 await page.wait_for_function("document.body.dataset.state === 'idle'", timeout=60000)
                 await page.locator('#reset-view').click()
+                if name == 'desktop':
+                    # Exercise the live loop at 30 FPS without scheduling a second RAF.
+                    await page.locator('#settings').click()
+                    await page.locator('#pref-quality').select_option('eco')
+                    await page.locator('#pref-loop').check()
+                    await page.locator('#settings-apply').click()
+                    await page.wait_for_function("document.body.dataset.state !== 'idle'",timeout=35000)
+                    await page.wait_for_function("document.body.dataset.state === 'idle'",timeout=35000)
+                    await page.locator('#settings').click()
+                    await page.locator('#settings-reset').click()
+                    await page.locator('#settings-apply').click()
                 await page.locator('#install').click()
                 assert await page.locator('#info-dialog').is_visible()
                 await page.keyboard.press('Escape')
@@ -149,7 +199,7 @@ async def main() -> None:
                 await page.wait_for_function("document.body.dataset.ready === 'true'", timeout=60000)
                 await page.wait_for_function("document.getElementById('connection-status').textContent.includes('离线 · 星光已保存')", timeout=15000)
                 assert not errors, errors
-                reports.append({'case': name, 'result': 'PASS', 'checks': ['50k particles', 'story', 'pause', 'context recovery', 'install dialog', 'share fallback', 'offline reload']})
+                reports.append({'case': name, 'result': 'PASS', 'checks': ['50k particles', 'story', 'studio preferences', 'PNG capture', 'focus mode', 'local persistence', 'pause', 'context recovery', 'install dialog', 'share fallback', 'offline reload']})
                 await context.close()
             await browser.close()
     finally:
