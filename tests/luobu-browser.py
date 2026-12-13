@@ -62,7 +62,7 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v7.1.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v7.2.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -105,7 +105,7 @@ async def main() -> None:
                             const galaxyDiff=difference(galaxy,star),starDiff=difference(star,message);
                             const galaxySeam=difference(galaxy,galaxyStart),starSeam=difference(star,starStart);
                             // Synthetic RGBA only: no personal portrait is stored in source or CI.
-                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.1.mjs');
+                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.2.mjs');
                             const rgba=new Uint8Array(32*64*4);
                             for(let y=4;y<60;y++)for(let x=4;x<28;x++){
                                 const k=(y*32+x)*4;rgba.set(x<16?[240,25,35,255]:[25,70,240,255],k);
@@ -116,10 +116,24 @@ async def main() -> None:
                             const portraitDiff=difference(portraitHold,before),portraitSeam=difference(portraitEnd,portraitHold),portraitTextSeam=difference(portraitHold,portraitText);
                             let red=0,blue=0;
                             for(let y=24;y<135;y++)for(let x=30;x<130;x++){const k=(y*160+x)*4;if(x<80&&portraitHold[k]>portraitHold[k+2]+20)red++;if(x>=80&&portraitHold[k+2]>portraitHold[k]+20)blue++;}
+                            // Dense neutral swatches must retain shadow/highlight separation rather than add to white.
+                            const tonal=new Uint8Array(32*64*4);
+                            for(let y=4;y<60;y++)for(let x=4;x<28;x++){
+                                const k=(y*32+x)*4,v=x<16?40:185;tonal.set([v,v,v,255],k);
+                            }
+                            setPortrait(samplePortrait(tonal,32,64,50000));
+                            heartU.uPortraitPointSize.value=3;
+                            heartU.uPortraitStyle.value=0;
+                            const faithful=shape(3,0);
+                            const grayAt=(pixels,x,y)=>{const k=(y*160+x)*4;return (pixels[k]+pixels[k+1]+pixels[k+2])/3;};
+                            const mean=(pixels,x0,x1,y0,y1)=>{let sum=0,n=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){sum+=grayAt(pixels,x,y);n++;}return sum/n;};
+                            const shadowMean=mean(faithful,62,76,75,103),highlightMean=mean(faithful,84,98,75,103);
+                            heartU.uPortraitStyle.value=1;
+                            const dust=shape(3,0),styleDiff=difference(faithful,dust);
                             heart.visible=false;meteors.visible=false;r.render(scene,camera);const blank=pixels();
                             meteors.visible=true;meteorU.uTime.value=0.65;meteorU.uAspect.value=1;r.render(scene,camera);
                             const meteorDiff=difference(blank,pixels());
-                            return {front,rotated,landscape,waveDiff,restoreDiff,galaxyDiff,starDiff,galaxySeam,starSeam,meteorDiff,portraitDiff,portraitSeam,portraitTextSeam,red,blue};
+                            return {front,rotated,landscape,waveDiff,restoreDiff,galaxyDiff,starDiff,galaxySeam,starSeam,meteorDiff,portraitDiff,portraitSeam,portraitTextSeam,red,blue,shadowMean,highlightMean,styleDiff};
                         } finally { r.dispose(); r.forceContextLoss(); }
                     }""")
                     for view in ('front','rotated','landscape'):
@@ -134,6 +148,9 @@ async def main() -> None:
                     assert ambient['meteorDiff'] > 100, ambient
                     assert ambient['portraitDiff'] > 10000 and ambient['red'] > 100 and ambient['blue'] > 100, ambient
                     assert ambient['portraitSeam'] < 5000 and ambient['portraitTextSeam'] < 5000, ambient
+                    assert 10 < ambient['shadowMean'] < 70, ambient
+                    assert 100 < ambient['highlightMean'] < 220 and ambient['highlightMean']-ambient['shadowMean'] > 70, ambient
+                    assert ambient['styleDiff'] > 10000, ambient
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
@@ -227,11 +244,28 @@ async def main() -> None:
                     await page.wait_for_function("document.body.dataset.portraitReady==='true'",timeout=15000)
                     await page.wait_for_function("document.getElementById('pref-choreography').value==='portrait'",timeout=15000)
                     assert await page.locator('#portrait-preview').is_visible()
+                    await page.locator('#pref-portraitStyle').select_option('faithful')
+                    await page.locator('#pref-portraitHold').select_option('8')
+                    await page.locator('#portrait-capture').click()
+                    await page.locator('#snapshot-result').wait_for(state='visible',timeout=15000)
+                    await page.wait_for_function("document.getElementById('snapshot-preview').naturalWidth>0")
+                    assert await page.locator('#snapshot-download').get_attribute('download') == 'luobu-portrait.png'
+                    assert await page.locator('body').get_attribute('data-state') == 'idle'
+                    assert await page.evaluate("""() => {
+                        const c=document.createElement('canvas');c.width=c.height=100;
+                        const g=c.getContext('2d');g.drawImage(document.getElementById('snapshot-preview'),0,0,100,100);
+                        const d=g.getImageData(0,0,100,100).data;let blue=0,pink=0;
+                        for(let i=0;i<d.length;i+=4){if(d[i+2]>d[i]+25&&d[i+2]>65)blue++;if(d[i]>d[i+1]+15&&d[i]>85)pink++;}
+                        return blue>20&&pink>20;
+                    }"""), 'Portrait preview must contain both source colors'
+                    await page.screenshot(path=str(OUT / f'{name}-portrait-preview.png'))
                     await page.locator('#settings-apply').click()
                     await page.reload()
                     await page.wait_for_function("document.body.dataset.ready === 'true'",timeout=60000)
                     assert await page.locator('body').get_attribute('data-portrait-ready') == 'true'
                     assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
+                    assert await page.locator('body').get_attribute('data-portrait-hold') == '8'
+                    assert await page.locator('body').get_attribute('data-portrait-style') == 'faithful'
                     await page.locator('#replay').click()
                     await page.wait_for_function("document.body.dataset.state==='hold'",timeout=30000)
                     assert '她的样子' in await page.locator('#chapter-label').text_content()
