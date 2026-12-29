@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {filmSize,chooseFilmMime,filmExtension,createFilmRecorder} from '../assets/luobu-film.v7.7.mjs';
+import {filmSize,chooseFilmMime,filmExtension,createFilmRecorder} from '../assets/luobu-film.v9.0.mjs';
 import {starPoint,CHOREOGRAPHIES} from '../assets/luobu-interaction.v7.7.mjs';
 assert.deepEqual(filmSize(1080,1920),{width:606,height:1080});
 assert.deepEqual(filmSize(1920,1080),{width:1080,height:606});
@@ -29,3 +29,9 @@ rec.frame(source,5);rec.frame(source,34);assert.equal(draws,2);
 rec.finish();assert.equal(status,'ready');assert.equal(result.e,'webm');assert.equal(result.b.size,5);assert.equal(stops,1);assert.equal(rec.active,false);
 result=null;rec.start(source,0);rec.cancel();assert.equal(status,'idle');assert.equal(result,null);assert.equal(stops,2);
 const unavailable=createFilmRecorder({env:{},createCanvas:makeCanvas,onStatus:s=>status=s});assert.equal(unavailable.start(source,0),false);assert.equal(status,'idle');
+
+const {budget,chapter}=await import('../assets/luobu-cinema.v9.0.mjs');
+assert.equal(budget('eco',12,16),50000);
+assert.equal(budget('auto',6,4),75000);
+assert.equal(budget('high',8,8),100000);
+assert.deepEqual([0,2.4,5.4,8,12.2,15.4,17.99].map(chapter),[0,1,2,3,4,5,5]);
