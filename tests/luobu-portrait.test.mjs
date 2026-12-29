@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY,cropPortraitRaster,BUILTIN_PORTRAIT_PATH,BUILTIN_PORTRAITS,resolvePortraitPreset} from '../assets/luobu-portrait.v8.0.mjs';
+import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY,cropPortraitRaster,BUILTIN_PORTRAIT_PATH,BUILTIN_PORTRAITS,resolvePortraitPreset} from '../assets/luobu-portrait.v9.0.mjs';
 const w=8,h=10,rgba=new Uint8Array(w*h*4);
 for(let y=1;y<9;y++)for(let x=2;x<6;x++){const k=(y*w+x)*4;rgba.set([25+x*40,80+y*12,180,255],k);}
 const p=samplePortrait(rgba,w,h,50000,()=>.5);
@@ -10,7 +10,8 @@ assert.ok(p.colors.every(x=>x>=0&&x<=1));
 assert.equal(p.radii.length,50000);assert.ok(p.radii.every(x=>x>=.5599&&x<=1.3501));
 assert.ok(p.colors.some(x=>Math.abs(x-105/255)<1e-6));
 assert.throws(()=>samplePortrait(new Uint8Array(4),1,1,50000),/足够/);
-assert.throws(()=>samplePortrait(rgba,w,h,50001),/无效/);
+assert.equal(samplePortrait(rgba,w,h,100000).radii.length,100000);
+assert.throws(()=>samplePortrait(rgba,w,h,100001),/无效/);
 const layout=portraitLayout(390,844,50,12,.5,.7);
 assert.ok(layout.height>0&&layout.height<=9);assert.ok(layout.pointSize>=1.5&&layout.pointSize<=7);
 assert.ok(portraitLayout(844,390,50,12,2,.7).height<=9);

@@ -62,7 +62,7 @@ async def main() -> None:
                 assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
                 assert await page.locator('body').get_attribute('data-portrait-style') == 'stardust'
                 if name == 'desktop':
-                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v8.0.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');const old=await m.loadBuiltinPortrait('cutout');return {full:[full.width,full.height],crop:close.crop,old:[old.width,old.height],hasTransparency:old.rgba.some((x,i)=>i%4===3&&x===0),focus:full.focus,oldFocus:old.focus,croppedFocus:close.focus};}""")
+                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v9.0.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');const old=await m.loadBuiltinPortrait('cutout');return {full:[full.width,full.height],crop:close.crop,old:[old.width,old.height],hasTransparency:old.rgba.some((x,i)=>i%4===3&&x===0),focus:full.focus,oldFocus:old.focus,croppedFocus:close.focus};}""")
                     assert frame['full'] == [512,373], frame
                     assert frame['old'] == [280,364] and frame['hasTransparency'], frame
                     assert frame['focus']['cx'] == .28 and frame['oldFocus']['cx'] == .47, frame
@@ -142,7 +142,7 @@ async def main() -> None:
                             const galaxyDiff=difference(galaxy,star),starDiff=difference(star,message);
                             const galaxySeam=difference(galaxy,galaxyStart),starSeam=difference(star,starStart);
                             // Synthetic RGBA only: no personal portrait is stored in source or CI.
-                            const {samplePortrait}=await import('./assets/luobu-portrait.v8.0.mjs');
+                            const {samplePortrait}=await import('./assets/luobu-portrait.v9.0.mjs');
                             const rgba=new Uint8Array(32*64*4);
                             for(let y=4;y<60;y++)for(let x=4;x<28;x++){
                                 const k=(y*32+x)*4;rgba.set(x<16?[240,25,35,255]:[25,70,240,255],k);
@@ -191,6 +191,17 @@ async def main() -> None:
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
+                if mobile:
+                    await page.click('#settings')
+                    await page.click('#cinema-play')
+                    if reduced == 'reduce':
+                        assert not await page.locator('#cinema').is_visible()
+                        assert '静谧' in await page.locator('#cinema-note').inner_text()
+                    else:
+                        await page.wait_for_function("document.querySelector('#cinema').dataset.act === '1'")
+                        await page.click('#cinema-close')
+                        assert not await page.locator('#cinema canvas').count()
+                    await page.click('#settings-close')
                 # Scenes are drafts until saved. Keep the user's text and portrait.
                 await page.click('#settings')
                 await page.fill('#pref-message', '洛布辛苦了')
@@ -435,6 +446,24 @@ async def main() -> None:
                     await page.locator('#settings-reset').click()
                     await page.locator('#settings-apply').click()
                     assert not await page.locator('#anniversary-badge').is_visible()
+                    # Exercise the entire six-act export with a real piano track.
+                    await page.click('#settings')
+                    await page.check('#cinema-piano')
+                    await page.click('#cinema-record')
+                    for act in range(1,7):
+                        await page.wait_for_function(f"document.querySelector('#cinema').dataset.act === '{act}'",timeout=15000)
+                        await page.wait_for_timeout(850)
+                        await page.screenshot(path=OUT / f'cinema-{act}.png')
+                    await page.locator('#cinema-save').wait_for(state='visible',timeout=15000)
+                    await page.wait_for_function("document.querySelector('#cinema-video').videoWidth>0")
+                    audio_length = await page.evaluate("""async ()=>{
+                        const data=await (await fetch(document.querySelector('#cinema-save').href)).arrayBuffer();
+                        const audio=new AudioContext();
+                        try{return (await audio.decodeAudioData(data)).duration;}finally{await audio.close();}
+                    }""")
+                    assert 16 < audio_length < 22, audio_length
+                    await page.click('#cinema-close')
+                    await page.click('#settings-close')
                     # V7: full multi-stage journey with real native canvas recording.
                     await page.locator('#settings').click()
                     await page.locator('#pref-choreography').select_option('journey')
