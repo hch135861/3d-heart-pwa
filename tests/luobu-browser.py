@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'test-results'
 OUT.mkdir(exist_ok=True)
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.mjs': 'text/javascript', '.js': 'text/javascript'}
     def log_message(self, *_):
         pass
 
@@ -448,7 +449,7 @@ async def main() -> None:
                     assert not await page.locator('#anniversary-badge').is_visible()
                     # A glyph mask may use a font, but the visible canvas must draw particles.
                     particle_stats = await page.evaluate("""async () => {
-                        const {makeShow}=await import('./assets/luobu-cinema.v9.1.mjs');
+                        const {makeShow}=await import('./assets/luobu-cinema.v10.0.mjs');
                         const c=document.createElement('canvas');c.width=390;c.height=720;
                         const ctx=c.getContext('2d',{willReadFrequently:true});
                         const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};

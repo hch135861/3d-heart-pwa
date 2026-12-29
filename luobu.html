@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="洛布辛苦啦">
     <meta name="description" content="送给洛布的一颗心：五万颗星尘散开，汇成一句洛布辛苦啦。">
-    <meta name="app-version" content="9.1-luobu">
+    <meta name="app-version" content="10.0-luobu">
     <title>3D 爱心 · 洛布辛苦啦</title>
     <link rel="manifest" href="./luobu.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" type="image/png">
@@ -45,7 +45,7 @@
     <button id="retry" type="button" hidden>重新加载</button>
 </div>
 <header id="topbar">
-    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V9.1 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
+    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V10.0 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
     <div class="utilities" aria-label="爱心设置、分享与安装">
         <button id="settings" type="button" disabled aria-label="星光设置">设置</button>
         <button id="share" type="button" aria-label="分享这颗爱心">分享</button>
@@ -69,7 +69,7 @@
  <p id="render-summary" aria-label="当前渲染配置"></p>
  <form id="settings-form">
   <fieldset class="scenes premiere"><legend>星河永恒 · 18 秒微电影</legend>
-   <p class="hint" id="cinema-note" role="status">星河、玫瑰、粒子水晶心、肖像、粒子情书与烟花。使用下方选择的照片和文字，影片仅在本机生成。</p>
+   <p class="hint" id="cinema-note" role="status">星河、玫瑰、星尘心跳、肖像、粒子情书与烟花。使用下方选择的照片和文字，影片仅在本机生成。</p>
    <label class="switch-row"><span>原创钢琴曲 <small>开启后随影片保存</small></span><input type="checkbox" id="cinema-piano"></label>
    <button type="button" id="cinema-play">观看六幕</button>
    <button type="button" id="cinema-record">一键成片</button>
@@ -151,7 +151,7 @@ window.heartLoadTimer = setTimeout(() => window.showHeartError(
     location.protocol === 'file:' ? '请通过网站链接打开；本地预览需要 HTTP 服务。' : '星光还没准备好，请检查网络后重新加载。'
 ), 15000);
 </script>
-<script type="module" src="./assets/luobu.v9.1.mjs"></script>
-<script src="./assets/luobu-pwa.v9.1.js" defer></script>
+<script type="module" src="./assets/luobu.v10.0.mjs"></script>
+<script src="./assets/luobu-pwa.v10.0.js" defer></script>
 </body>
 </html>
