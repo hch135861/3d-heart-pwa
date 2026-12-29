@@ -446,6 +446,34 @@ async def main() -> None:
                     await page.locator('#settings-reset').click()
                     await page.locator('#settings-apply').click()
                     assert not await page.locator('#anniversary-badge').is_visible()
+                    # A glyph mask may use a font, but the visible canvas must draw particles.
+                    particle_stats = await page.evaluate("""async () => {
+                        const {makeShow}=await import('./assets/luobu-cinema.v9.1.mjs');
+                        const c=document.createElement('canvas');c.width=390;c.height=720;
+                        const ctx=c.getContext('2d',{willReadFrequently:true});
+                        const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};
+                        const draw=makeShow(c,raster,{message:'洛布辛苦啦愿星光一直伴你',portraitCrop:'full'},50000);
+                        const rect=ctx.fillRect.bind(ctx);
+                        let dots=0;
+                        ctx.fillText=()=>{throw Error('Solid text in the movie');};
+                        ctx.fillRect=(x,y,w,h)=>{if(w<6&&h<6)dots++;rect(x,y,w,h);};
+                        return [6.3,8-0.6,12.6,14.9,16.8].map(t=>{
+                            dots=0;draw(t);
+                            const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+                            let upper=0,lower=0;
+                            for(let i=0;i<pixels.length;i+=4){
+                                if(pixels[i]>145&&pixels[i+1]>95){
+                                    if(i/4/c.width<c.height*.48)upper++;else lower++;
+                                }
+                            }
+                            return {dots,upper,lower};
+                        });
+                    }""")
+                    for frame in particle_stats[:2]:
+                        assert frame['dots'] > 10000 and min(frame['upper'],frame['lower']) > 100, frame
+                    assert particle_stats[3]['dots'] > particle_stats[2]['dots']*2
+                    for frame in particle_stats[3:]:
+                        assert frame['dots'] > 1400 and min(frame['upper'],frame['lower']) > 400, frame
                     # Exercise the entire six-act export with a real piano track.
                     await page.click('#settings')
                     await page.check('#cinema-piano')
