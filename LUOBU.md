@@ -1,4 +1,24 @@
-# 洛布辛苦啦 · V7.7 · 星尘肖像默认版
+# 洛布辛苦啦 · V12.0
+
+[打开星光爱心](https://hch135861.github.io/3d-heart-pwa/luobu.html) → 设置 → 星河永恒。可先改好下方的粒子文字和肖像，再返回顶部观看。预览和成片使用当前表单选项，无需先覆盖已保存的设置。
+
+## V12.0 画幅与留影
+
+- 选跟随屏幕、竖屏 9∶16、方形 1∶1 或横屏 16∶9。预览、PNG 和影片共用同一构图，旋转屏幕时画面等比显示。编码尺寸取偶数，长边最高 1080 像素，节能或低配置设备最高 720 像素。
+- 观看时点「保存此帧」暂停并下载不含按钮的 PNG。暂停后换幕会直接定位到该幕代表画面，进度条可精调。画幅与配乐选择仅在当次页面有效。
+- 「一键成片」从头录制 18 秒，可勾选原有钢琴曲。录制结束后预览并保存，浏览器决定 MP4 或 WebM。录制期间不允许跳幕，关闭或切到后台会取消录制。
+- 玫瑰、心形与肖像间的粒子预存出发点和落点，以播放时间计算弧线位置。低帧率时减少部分采样，恢复流畅后逐步恢复密度。参考 Three.js 的[动态粒子示例](https://github.com/mrdoob/three.js/blob/dev/examples/webgl_points_dynamic.html)和[逐粒子属性示例](https://github.com/mrdoob/three.js/blob/dev/examples/webgl_buffergeometry_custom_attributes_particles.html)，没有引入外部运行依赖。
+
+## V11.0 六幕播放器
+
+- 观看中可暂停、拖动进度、按章节跳转或在片尾重播。配乐按所选时间接续。观看时切到后台自动暂停，返回后手动继续。
+- 静谧模式继续停用微电影动画。关闭微电影后回到设置，原有主场景和星光留影仍可使用。
+
+## V10.0 纯粒子心
+
+第三幕「星尘心跳」复用主场景的立体心形采样，以粒子深度、大小、亮度和双跳节奏表现轮廓。没有水晶切面、实心填充或描边。主场景仍为 50,000 粒子。
+
+## 入口与兼容性
 
 入口是 `luobu.html`；原来的 `3D-爱心-V3.10-洛布辛苦啦.html` 继续可用，两份入口共用同一组版本化资源。原有 `index.html` 和 `bus/` 页面不变。
 
@@ -121,8 +141,8 @@
 
 ## 测试与发布
 
-`node tests/check-luobu.mjs` 检查 V7.7 模块语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
+`node tests/check-luobu.mjs` 检查 V12.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
 
-浏览器回归：先安装 `playwright==1.57.0`，执行 `python -m playwright install chromium`，再运行 `python tests/luobu-browser.py`。测试桌面与移动尺寸、低动态模式、动画、暂停、上下文丢失恢复、分享降级和离线重载；截图保存至 `test-results/`。这些是 Chromium 模拟测试，不等同于 iPhone/Safari 真机验证。
+浏览器回归：先安装 `playwright==1.57.0`，执行 `python -m playwright install chromium`，再运行 `python tests/luobu-browser.py`。测试桌面与移动尺寸、低动态模式、动画、暂停、上下文丢失恢复、分享降级和离线重载；截图保存至 `test-results/`。仅检查手机尺寸的微电影预览可在当前测试进程设置环境变量 `LUOBU_PREVIEW_ONLY=1`。这些是 Chromium 模拟测试，不等同于 iPhone/Safari 真机验证。
 
 推送 `main` 后沿用已有 `Deploy GitHub Pages` 工作流发布；`Check Luobu Heart` 提供独立回归检查。保留历史版本化资源文件，避免已打开的旧页面缺少资源。

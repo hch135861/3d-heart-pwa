@@ -1,6 +1,6 @@
 (() => {
     'use strict';
-    const VERSION = '11.0-luobu';
+    const VERSION = '12.0-luobu';
     const byId = id => document.getElementById(id);
     const dialog = byId('info-dialog');
     const shareURL = new URL('./luobu.html', location.href).href;
@@ -30,7 +30,7 @@
     }
     function syncStatus() {
         const saved = Boolean(navigator.serviceWorker?.controller) && confirmedWorkerVersion === VERSION;
-        byId('connection-status').textContent = `V11.0 · ${navigator.onLine
+        byId('connection-status').textContent = `V12.0 · ${navigator.onLine
             ? (saved ? '可离线浏览' : '在线浏览') : (saved ? '离线 · 星光已保存' : '当前离线')}`;
         byId('install').hidden = standalone();
     }
@@ -101,7 +101,7 @@
             lastUpdateCheck = Date.now();
             syncStatus(); queryWorkerVersion();
         } catch (error) {
-            byId('connection-status').textContent = 'V11.0 · 离线保存暂不可用';
+            byId('connection-status').textContent = 'V12.0 · 离线保存暂不可用';
             console.warn('离线资源暂未保存，页面仍可联网使用。', error);
         }
     }

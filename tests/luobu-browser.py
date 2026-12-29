@@ -196,6 +196,7 @@ async def main() -> None:
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
                 if mobile:
                     await page.click('#settings')
+                    await page.select_option('#cinema-format','square')
                     await page.click('#cinema-play')
                     if reduced == 'reduce':
                         assert not await page.locator('#cinema').is_visible()
@@ -204,10 +205,19 @@ async def main() -> None:
                         await page.wait_for_function("document.querySelector('#cinema').dataset.act === '1'")
                         await page.click('#cinema-toggle')
                         assert await page.get_attribute('#cinema','data-paused') == 'true'
+                        assert await page.eval_on_selector('#playback', 'd=>d.scrollWidth<=d.clientWidth')
                         await page.select_option('#cinema-chapters','2')
                         assert await page.get_attribute('#cinema','data-act') == '3'
                         await page.press('#cinema-seek','ArrowRight')
-                        assert abs(float(await page.input_value('#cinema-seek')) - 5.41) < .001
+                        assert abs(float(await page.input_value('#cinema-seek')) - 6.64) < .001
+                        async with page.expect_download() as download:
+                            await page.click('#cinema-still')
+                        saved = await download.value
+                        assert saved.suggested_filename == 'luobu-3-6640.png'
+                        await saved.save_as(OUT / saved.suggested_filename)
+                        png = (OUT / saved.suggested_filename).read_bytes()
+                        assert png.startswith(b'\x89PNG') and len(png) > 10000
+                        assert int.from_bytes(png[16:20],'big') == int.from_bytes(png[20:24],'big')
                         for act, second in enumerate([1.25, 4.5, 6.63, 10, 14.9, 16.45], start=1):
                             await page.locator('#cinema-seek').evaluate("""(slider,t)=>{
                                 slider.value=t;
@@ -474,7 +484,7 @@ async def main() -> None:
                     assert not await page.locator('#anniversary-badge').is_visible()
                     # A glyph mask may use a font, but the visible canvas must draw particles.
                     particle_stats = await page.evaluate("""async () => {
-                        const {makeShow}=await import('./assets/luobu-cinema.v11.0.mjs');
+                        const {makeShow}=await import('./assets/luobu-cinema.v12.0.mjs');
                         const c=document.createElement('canvas');c.width=390;c.height=720;
                         const ctx=c.getContext('2d',{willReadFrequently:true});
                         const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};
@@ -483,7 +493,7 @@ async def main() -> None:
                         let dots=0;
                         ctx.fillText=()=>{throw Error('Solid text in the movie');};
                         ctx.fillRect=(x,y,w,h)=>{if(w<6&&h<6)dots++;rect(x,y,w,h);};
-                        return [6.3,8-0.6,12.6,14.9,16.8].map(t=>{
+                        return [6.3,8-0.6,12.6,14.9,16.8,5.4,8].map(t=>{
                             dots=0;draw(t);
                             const pixels=ctx.getImageData(0,0,c.width,c.height).data;
                             let upper=0,lower=0;
@@ -498,10 +508,13 @@ async def main() -> None:
                     for frame in particle_stats[:2]:
                         assert frame['dots'] > 10000 and min(frame['upper'],frame['lower']) > 100, frame
                     assert particle_stats[3]['dots'] > particle_stats[2]['dots']*2
-                    for frame in particle_stats[3:]:
+                    for frame in particle_stats[3:5]:
                         assert frame['dots'] > 1400 and min(frame['upper'],frame['lower']) > 400, frame
+                    for frame in particle_stats[5:]:
+                        assert frame['dots'] > 10000 and min(frame['upper'],frame['lower']) > 50, frame
                     # Exercise the entire six-act export with a real piano track.
                     await page.click('#settings')
+                    await page.select_option('#cinema-format','portrait')
                     await page.check('#cinema-piano')
                     # Collect chapter changes independently of screenshot/encoder latency.
                     await page.evaluate("""() => {
@@ -518,6 +531,7 @@ async def main() -> None:
                     await page.locator('#cinema-save').wait_for(state='visible',timeout=35000)
                     assert await page.evaluate('recordedActs') == list('123456')
                     await page.wait_for_function("document.querySelector('#cinema-video').videoWidth>0")
+                    assert await page.locator('#cinema-video').evaluate('v=>Math.abs(v.videoWidth/v.videoHeight-9/16)<.005')
                     audio_length = await page.evaluate("""async ()=>{
                         const data=await (await fetch(document.querySelector('#cinema-save').href)).arrayBuffer();
                         const audio=new AudioContext();

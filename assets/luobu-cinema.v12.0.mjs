@@ -11,6 +11,17 @@ export function budget(quality,cores,memory){
     if(quality==='eco'||cores<=4||memory<=2)return 50000;
     return quality==='high'||cores>=8?100000:75000;
 }
+export function movieSize(format,w,h,dpr,eco){
+    const limit=eco?720:1080;
+    if(format==='square')return [limit,limit];
+    if(format==='wide'||format==='portrait'){
+        const short=Math.round(limit*9/32)*2;
+        return format==='wide'?[limit,short]:[short,limit];
+    }
+    const scale=Math.min(dpr,limit/Math.max(w,h));
+    return [w,h].map(v=>Math.max(2,2*Math.round(v*scale/2)));
+}
+
 function surface(w,h){
     const c=document.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);return c;
 }
@@ -88,7 +99,7 @@ function flare(g,x,y,r,power){
     }
     g.restore();
 }
-export function particleHeart(m,eco){
+export function particleHeart(m,eco,rose,plate){
     // Use the same volumetric samples as the main WebGL heart. Only individual
     // points are painted, including the wave that travels out on each beat.
     const count=eco?16000:28000;
@@ -99,23 +110,45 @@ export function particleHeart(m,eco){
         const y=position[i*3+1];
         tones[i]=seed[i]>.948?6:Math.floor(5.99*clamp((y+17)/29+(delay[i]-.5)*.21));
     }
+    // Cache the two endpoints once. Scrubbing uses absolute time, so it never
+    // accumulates drift or allocates a second set of particles on each frame.
+    const start=new Float32Array(count*2),finish=new Float32Array(count*2);
+    const rotation=2.75*.65,cs=Math.cos(rotation),sn=Math.sin(rotation);
+    const phaseX=new Float32Array(count),phaseY=new Float32Array(count);
+    for(let i=0;i<count;i++){
+        const j=i*2;
+        phaseX[i]=Math.cos(seed[i]*tau);
+        phaseY[i]=Math.sin(seed[i]*tau);
+        if(rose&&plate){
+            const [x,y,z,,v]=rose[(i*7919)%rose.length];
+            start[j]=(x*cs-y*sn)*1.2*m*.43;
+            start[j+1]=((x*sn+y*cs)*1.2*.72-(z-.42-.32*v)*.67)*m*.43;
+            const p=3*((i*7919)%(plate.points.length/3));
+            finish[j]=plate.points[p]*plate.height*.93;
+            finish[j+1]=-plate.points[p+1]*plate.height*.93;
+        }
+    }
     return (g,t,fade,stride=1)=>{
         const beat=doubleBeat(t),phase=t%1.17;
         const scale=m*(.371+.027*beat)/16;
         const angle=.34*Math.sin((t-1.23)*1.87),c=Math.cos(angle),s=Math.sin(angle);
+        const sinTime=Math.sin(7*t),cosTime=Math.cos(7*t);
         const density=m*(eco?.046:.036)*Math.sqrt(stride);
         g.save();
         g.globalCompositeOperation='lighter';
         for(let i=0;i<count;i+=stride){
             const k=3*i;
-            const drift=1-ease((t-delay[i]*.22)/.52)+ease((t-2.02-delay[i]*.18)/.42);
+            const enter=1-ease((t+.18-delay[i]*.20)/.67);
+            const exit=ease((t-1.94-delay[i]*.22)/.66);
+            const travel=enter+exit,arc=travel*(1-travel)*scale*1.12;
             const x=position[k],y=position[k+1]+2.5,z=position[k+2];
             const depth=(z*c-x*s)/10;
             const wave=clamp(1-Math.abs((x*x+y*y)/260-(phase-.22)*1.8)*5);
             const radius=scale*(1+.10*depth+.032*wave);
-            const px=(x*c+z*s)*radius+burstOffset[k]*scale*drift*2.1;
-            const py=-y*radius+burstOffset[k+1]*scale*drift*2.1;
-            const twinkle=.5+.5*Math.sin(7*t+seed[i]*tau);
+            const j=i*2;
+            const px=(x*c+z*s)*radius*(1-travel)+start[j]*enter+finish[j]*exit+burstOffset[k+1]*arc;
+            const py=-y*radius*(1-travel)+start[j+1]*enter+finish[j+1]*exit-burstOffset[k]*arc;
+            const twinkle=.5+.5*(sinTime*phaseX[i]+cosTime*phaseY[i]);
             const d=Math.max(.8,size[i]*density*(1+.28*depth+.42*wave+.28*twinkle));
             g.globalAlpha=fade*clamp(.35+.24*depth+.26*twinkle+.23*wave+.12*beat);
             g.fillStyle=colors[tones[i]];
@@ -147,7 +180,7 @@ export function letterCloud(message,w,h){
         return {dots,cx,cy,step:step*size/128};
     });
     return (g,t)=>{
-        const fade=ease((5.8-t)/.48);
+        const fade=1-.2*ease((t-5.32)/.48);
         g.save();
         const shade=g.createRadialGradient(0,0,0,0,0,Math.max(m*.41,per*gap*.7));
         shade.addColorStop(0,'#100b22ed');shade.addColorStop(1,'#100b2200');
@@ -175,11 +208,11 @@ export function letterCloud(message,w,h){
 }
 
 function makeRose(){
-    const points=[];
+    const points=[],rand=randomStream(159);
     for(let ring=0;ring<5;ring++){
         const petals=4+ring*2;
         for(let i=0;i<petals;i++)for(let j=0;j<230;j++){
-            const v=Math.random(),u=Math.random()*2-1;
+            const v=rand(),u=rand()*2-1;
             const a=tau*(i+.63*ring+.66*u*Math.sqrt(v))/petals;
             const radius=(.09+.16*ring)*(.35+.8*v)*(1-.22*u*u);
             points.push([Math.cos(a)*radius,Math.sin(a)*radius,v*(.9-ring*.09)-.24*u*u+.12*Math.cos(u*3),ring,v]);
@@ -207,16 +240,17 @@ export function makeShow(canvas,raster,prefs,count){
     const gradient=b.createRadialGradient(w*.48,h*.43,0,w*.5,h*.5,h*.8);
     gradient.addColorStop(0,'#342043');gradient.addColorStop(.55,'#100e29');gradient.addColorStop(1,'#030411');
     b.fillStyle=gradient;b.fillRect(0,0,w,h);
+    const rand=randomStream(922);
     const stars=Array.from({length:1100},()=>{
-        const a=Math.random()*tau,r=Math.random();
-        b.fillStyle='rgba(208,198,255,'+(.12+r*.63)+')';b.fillRect(Math.random()*w,Math.random()*h,r*2,r*2);
+        const a=rand()*tau,r=rand();
+        b.fillStyle='rgba(208,198,255,'+(.12+r*.63)+')';b.fillRect(rand()*w,rand()*h,r*2,r*2);
         return [Math.cos(a),Math.sin(a),r];
     });
-    const plate=portrait(raster,prefs,count,w,h),rose=makeRose(),pulseHeart=particleHeart(m,count===50000);
+    const plate=portrait(raster,prefs,count,w,h),rose=makeRose(),pulseHeart=particleHeart(m,count===50000,rose,plate);
     const letter=letterCloud(prefs.message,w,h);
-    let stride=prefs.quality==='eco'?2:1;
+
     return (t,slow=false)=>{
-        if(slow)stride=2;
+        const stride=slow||prefs.quality==='eco'?2:1;
         const id=chapter(t),local=t-cuts[id],duration=cuts[id+1]-cuts[id];
         g.drawImage(bg,0,0);g.save();g.translate(w/2,h*.49);
         g.rotate(.06*t);g.fillStyle='#ffe5ff';
@@ -233,7 +267,11 @@ export function makeShow(canvas,raster,prefs,count){
         const fade=ease(local/.38)*ease((duration-local)/.42);
         g.globalAlpha=fade;
         if(id===1)bloom(g,rose,local,m*.43,stride);
-        if(id===2)pulseHeart(g,local,fade,stride);
+        // Overlap the adjacent acts so the joins never cut to an empty sky.
+        const heartTime=t-cuts[2];
+        if(heartTime>-.32&&heartTime<2.96){
+            pulseHeart(g,heartTime,ease((heartTime+.32)/.53)*ease((2.96-heartTime)/.65),stride);
+        }
         if(id===3){
             const k=.93+.09*ease(local/duration);
             g.scale(k,k);g.shadowColor='#efa9ff';g.shadowBlur=m*.025;
@@ -268,9 +306,32 @@ export function mountCinema(getScene){
     let live=null;
     const controls=el('playback'),toggle=el('cinema-toggle'),seek=el('cinema-seek');
     const chapters=el('cinema-chapters'),time=el('cinema-time');
+    const still=el('cinema-still');
+    el('settings-reset').addEventListener('click',()=>{
+        el('cinema-format').value='auto';
+        el('cinema-piano').checked=false;
+    });
+    still.onclick=()=>{
+        const s=live;
+        if(!s?.pause||still.disabled)return;
+        if(!s.paused)s.pause();
+        still.disabled=true;
+        const name='luobu-'+dialog.dataset.act+'-'+Math.round(seek.valueAsNumber*1000)+'.png';
+        s.canvas.toBlob(blob=>{
+            if(live!==s)return;
+            still.disabled=false;
+            if(!blob){status.textContent='图片生成失败，请重试';return;}
+            if(s.image)URL.revokeObjectURL(s.image);
+            const link=document.createElement('a');
+            link.href=s.image=URL.createObjectURL(blob);
+            link.download=name;
+            dialog.append(link);link.click();link.remove();
+        },'image/png');
+    };
     titles.forEach((title,i)=>chapters.add(new Option((i+1)+' · '+title,i)));
     toggle.onclick=()=>live?.toggle?.();
-    chapters.onchange=()=>live?.jump?.(cuts[Number(chapters.value)]);
+    const highlights=[1.25,4.5,6.63,10,14.9,16.45];
+    chapters.onchange=()=>live?.jump?.((live.paused?highlights:cuts)[Number(chapters.value)]);
     seek.oninput=()=>live?.jump?.(seek.valueAsNumber);
     dialog.addEventListener('keydown',event=>{
         if(event.code==='Space'&&!event.repeat&&live?.toggle&&!event.target.matches('button,select,input,a')){
@@ -284,6 +345,8 @@ export function mountCinema(getScene){
         s.recorder?.cancel();s.audio?.close().catch(()=>{});
         video.pause();video.removeAttribute('src');video.load();
         if(s.url)URL.revokeObjectURL(s.url);
+        if(s.image)URL.revokeObjectURL(s.image);
+        still.hidden=true;still.disabled=false;
         save.removeAttribute('href');s.canvas.remove();
     }
     function leave(){stop();dialog.close();}
@@ -299,8 +362,7 @@ export function mountCinema(getScene){
         if(quiet||!raster){note.textContent=quiet?'静谧模式已开启，请先切换动态效果。':'请先选择可用的肖像素材。';return;}
         const music=el('cinema-piano').checked;
         const count=budget(prefs.quality,navigator.hardwareConcurrency||4,navigator.deviceMemory||4);
-        const scale=Math.min(count===50000?720:1080,Math.max(innerWidth,innerHeight)*devicePixelRatio)/Math.max(innerWidth,innerHeight);
-        const canvas=surface(innerWidth*scale,innerHeight*scale);
+        const canvas=surface(...movieSize(el('cinema-format').value,innerWidth,innerHeight,devicePixelRatio,count===50000));
         const s=live={canvas,done:false};
         try{
             dialog.prepend(canvas);dialog.showModal();save.hidden=video.hidden=true;
@@ -319,8 +381,8 @@ export function mountCinema(getScene){
                 if(record)output=audio.createMediaStreamDestination();
             }
             const draw=makeShow(canvas,raster,prefs,count);
-            if(record)draw(0);
             if(record){
+                draw(0);
                 s.recorder=createFilmRecorder({
                     onStatus(state,message){if(live===s&&state==='idle'){status.textContent=message;s.done=true;s.audio?.close().catch(()=>{});}},
                     onResult(blob,ext){
@@ -336,12 +398,12 @@ export function mountCinema(getScene){
             const end=cuts.at(-1);
             let baseTime=0,epoch=0,last=-Infinity,act=-1,slowFrames=0,source=null;
             const clock=()=>s.audio?s.audio.currentTime:performance.now()/1000;
-            const position=()=>s.paused?baseTime:Math.min(end,baseTime+Math.max(0,clock()-epoch));
+            const position=()=>Math.min(end,baseTime+Math.max(0,clock()-epoch));
             function stopTrack(){
                 if(source){source.stop();source.disconnect();source=null;}
             }
             function paint(t,now){
-                const id=draw(t,slowFrames>5);
+                const id=draw(t,!s.paused&&slowFrames>5);
                 if(id!==act){
                     act=id;dialog.dataset.act=id+1;
                     status.textContent=(record?'录制中 · ':'')+(id+1)+' / 6　'+titles[id];
@@ -385,7 +447,7 @@ export function mountCinema(getScene){
                     return;
                 }
                 if(now-last>=32){
-                    if(now-last>65)slowFrames++;
+                    slowFrames=Math.max(0,Math.min(10,slowFrames+(now-last>65?2:-.1)));
                     paint(t,now);
                 }
                 s.frame=requestAnimationFrame(tick);
@@ -396,13 +458,12 @@ export function mountCinema(getScene){
                 if(output)s.gain.connect(output);
             }
             if(!record){
-                s.pause=()=>move(position(),true);
-                s.toggle=()=>move(s.paused&&baseTime===end?0:position(),!s.paused);
+                s.pause=()=>move(seek.valueAsNumber,true);
+                s.toggle=()=>s.paused?move(baseTime===end?0:baseTime,false):s.pause();
                 s.jump=t=>move(t,s.paused||t===end);
-                controls.hidden=false;
+                controls.hidden=still.hidden=false;
             }
             move(0,false);
-
         }catch(error){
             if(live!==s)return;
             leave();note.textContent='演出未启动。'+error.message;
