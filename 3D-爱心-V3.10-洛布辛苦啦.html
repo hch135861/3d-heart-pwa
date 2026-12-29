@@ -9,13 +9,24 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="洛布辛苦啦">
     <meta name="description" content="送给洛布的一颗心：五万颗星尘散开，汇成一句洛布辛苦啦。">
-    <meta name="app-version" content="7.7-luobu">
+    <meta name="app-version" content="7.8-luobu">
     <title>3D 爱心 · 洛布辛苦啦</title>
     <link rel="manifest" href="./luobu.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
     <link rel="stylesheet" href="./assets/luobu.v7.7.css">
-    <style>html,body{margin:0;background:#050510;color:#f9dcec} [hidden]{display:none!important}</style>
+    <style>html,body{margin:0;background:#050510;color:#f9dcec} [hidden]{display:none!important}
+    #settings-dialog .scenes { grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px }
+    .scenes button { padding:8px 4px; border-radius:14px; font-size:14px }
+    .scenes small { display:block; margin-top:4px; font-size:11px; color:#f1dfed }
+    .scenes [aria-pressed="true"] { outline:2px solid #ffd4ec; outline-offset:1px }
+    .scenes [data-scene="rose"] { background:linear-gradient(120deg,#782954,#331731) }
+    .scenes [data-scene="sky"] { background:linear-gradient(120deg,#125058,#262354) }
+    .scenes [data-scene="night"] { background:linear-gradient(120deg,#334574,#171532) }
+    .scenes [data-scene="sun"] { background:linear-gradient(120deg,#784529,#401f38) }
+    #scene-play,.scenes .hint { grid-column:1/-1 }
+    .scenes .hint { margin:3px 0; font-size:12px; color:#d5bfdc }
+    </style>
     <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
     </script>
@@ -27,7 +38,7 @@
     <button id="retry" type="button" hidden>重新加载</button>
 </div>
 <header id="topbar">
-    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V7.7 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
+    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V7.8 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
     <div class="utilities" aria-label="爱心设置、分享与安装">
         <button id="settings" type="button" disabled aria-label="星光设置">设置</button>
         <button id="share" type="button" aria-label="分享这颗爱心">分享</button>
@@ -50,6 +61,14 @@
  <p class="settings-intro">为洛布定制一颗心。内置肖像随网站发布，自定义素材和设置仅保存在此设备。</p>
  <p id="render-summary" aria-label="当前渲染配置"></p>
  <form id="settings-form">
+  <fieldset class="scenes"><legend>星光场景</legend>
+   <button type="button" data-scene="rose">玫瑰映像<small>玫瑰粉 · 粒子肖像</small></button>
+   <button type="button" data-scene="sky">极光漫游<small>青绿色 · 宇宙之旅</small></button>
+   <button type="button" data-scene="night">月下晚安<small>月光蓝 · 柔光聚合</small></button>
+   <button type="button" data-scene="sun">暖阳星轨<small>晨曦金 · 星轨环绕</small></button>
+   <p class="hint">只调整配色、编舞、星云和节奏。可继续微调，关闭即放弃本次场景选择。</p>
+   <button type="button" id="scene-play">保存并播放</button>
+  </fieldset>
   <fieldset><legend>视觉与心意</legend>
    <label for="pref-theme">星光主题</label><select id="pref-theme"><option value="classic">经典星光 · 青蓝粉</option><option value="aurora">极光之境 · 青绿蓝</option><option value="rose">玫瑰心动 · 粉红</option><option value="gold">暖金晨曦 · 金橙</option><option value="moon">月光银蓝 · 冷白蓝</option></select>
    <label for="pref-message">粒子文字 <small>最多 12 个字符</small></label><input id="pref-message" type="text" autocomplete="off" spellcheck="false" placeholder="洛布辛苦啦" maxlength="24">
@@ -114,7 +133,7 @@ window.heartLoadTimer = setTimeout(() => window.showHeartError(
     location.protocol === 'file:' ? '请通过网站链接打开；本地预览需要 HTTP 服务。' : '星光还没准备好，请检查网络后重新加载。'
 ), 15000);
 </script>
-<script type="module" src="./assets/luobu.v7.7.mjs"></script>
-<script src="./assets/luobu-pwa.v7.7.js" defer></script>
+<script type="module" src="./assets/luobu.v7.8.mjs"></script>
+<script src="./assets/luobu-pwa.v7.8.js" defer></script>
 </body>
 </html>
