@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v7.7.mjs';
+import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v8.0.mjs';
 assert.equal(Object.keys(THEMES).length,5);
 assert.deepEqual(normalizePreferences(null),DEFAULTS);
 assert.deepEqual(normalizePreferences({theme:'__proto__',motion:'full',quality:'bad',speed:9,hold:0,ambient:NaN,loop:'true'}),DEFAULTS);
@@ -59,3 +59,16 @@ for(const preset of ['auto','rose']){
 store.set(STORAGE_KEY,JSON.stringify({portraitPreset:'local',choreography:'orbit',portraitStyle:'faithful'}));
 assert.equal(loadPreferences(storage).portraitPreset,'local');assert.equal(loadPreferences(storage).choreography,'orbit');
 console.log('PASS: transparent glowing portrait defaults, legacy migration and subsequent manual choices');
+
+assert.equal(normalizePreferences({quality:'fluid'}).quality,'fluid');
+assert.deepEqual(qualityProfile('fluid',true,3),{fps:120,cap:1.5,adaptive:true});
+const {heartbeat}=await import('../assets/luobu-galaxy.v8.0.mjs');
+assert.ok(heartbeat(.18)>heartbeat(.41)&&heartbeat(.41)>.58&&heartbeat(.85)<.001);
+assert.ok(Math.abs(heartbeat(.18)-heartbeat(1.4))<1e-8);
+const {createFrameClock}=await import('../assets/luobu-core.v7.7.mjs');
+for(const hz of [60,120,240]){
+ const clock=createFrameClock(120);
+ let draws=0;
+ for(let i=0;i<hz;i++)if(clock.tick(1000*i/hz))draws++;
+ assert.equal(draws,Math.min(hz,120));
+}
