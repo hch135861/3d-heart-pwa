@@ -266,9 +266,21 @@ export function mountCinema(getScene){
     const dialog=el('cinema'),status=el('cinema-status'),video=el('cinema-video'),save=el('cinema-save');
     const note=el('cinema-note');
     let live=null;
+    const controls=el('playback'),toggle=el('cinema-toggle'),seek=el('cinema-seek');
+    const chapters=el('cinema-chapters'),time=el('cinema-time');
+    titles.forEach((title,i)=>chapters.add(new Option((i+1)+' · '+title,i)));
+    toggle.onclick=()=>live?.toggle?.();
+    chapters.onchange=()=>live?.jump?.(cuts[Number(chapters.value)]);
+    seek.oninput=()=>live?.jump?.(seek.valueAsNumber);
+    dialog.addEventListener('keydown',event=>{
+        if(event.code==='Space'&&!event.repeat&&live?.toggle&&!event.target.matches('button,select,input,a')){
+            event.preventDefault();
+            live.toggle();
+        }
+    });
     function stop(){
         const s=live;if(!s)return;
-        live=null;cancelAnimationFrame(s.frame);
+        live=null;controls.hidden=true;cancelAnimationFrame(s.frame);
         s.recorder?.cancel();s.audio?.close().catch(()=>{});
         video.pause();video.removeAttribute('src');video.load();
         if(s.url)URL.revokeObjectURL(s.url);
@@ -276,8 +288,8 @@ export function mountCinema(getScene){
     }
     function leave(){stop();dialog.close();}
     el('cinema-close').onclick=leave;
-    dialog.addEventListener('close',stop);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden&&live&&!live.done)leave();});
+    dialog.addEventListener('close',()=>{if(!dialog.open)stop();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&live&&!live.done){if(live.pause)live.pause();else leave();}});
     window.addEventListener('pagehide',()=>{if(live)leave();});
     async function start(record){
         if(live)return;
@@ -307,7 +319,7 @@ export function mountCinema(getScene){
                 if(record)output=audio.createMediaStreamDestination();
             }
             const draw=makeShow(canvas,raster,prefs,count);
-            draw(0);
+            if(record)draw(0);
             if(record){
                 s.recorder=createFilmRecorder({
                     onStatus(state,message){if(live===s&&state==='idle'){status.textContent=message;s.done=true;s.audio?.close().catch(()=>{});}},
@@ -321,36 +333,76 @@ export function mountCinema(getScene){
                 });
                 if(!s.recorder.start(canvas,performance.now(),output?.stream.getAudioTracks()[0]))return;
             }
-            if(buffer){
-                const source=s.audio.createBufferSource(),gain=s.audio.createGain();
-                source.buffer=buffer;gain.gain.value=prefs.volume;
-                source.connect(gain);gain.connect(s.audio.destination);if(output)gain.connect(output);
-                source.start();
+            const end=cuts.at(-1);
+            let baseTime=0,epoch=0,last=-Infinity,act=-1,slowFrames=0,source=null;
+            const clock=()=>s.audio?s.audio.currentTime:performance.now()/1000;
+            const position=()=>s.paused?baseTime:Math.min(end,baseTime+Math.max(0,clock()-epoch));
+            function stopTrack(){
+                if(source){source.stop();source.disconnect();source=null;}
             }
-            const startAt=performance.now();
-            let last=-100,act=-1,slowFrames=0;
-            function tick(now){
-                if(live!==s||s.done)return;
-                const t=(now-startAt)/1000;
-                if(t>=18){
-                    s.done=true;
-                    if(record){status.textContent='正在生成影片…';s.recorder.finish();}
-                    else leave();
-                    return;
+            function paint(t,now){
+                const id=draw(t,slowFrames>5);
+                if(id!==act){
+                    act=id;dialog.dataset.act=id+1;
+                    status.textContent=(record?'录制中 · ':'')+(id+1)+' / 6　'+titles[id];
+                    chapters.value=String(id);
                 }
-                if(now-last>=32){
-                    if(last>0&&now-last>65)slowFrames++;
-                    const id=draw(t,slowFrames>5);
-                    if(id!==act){
-                        act=id;dialog.dataset.act=id+1;
-                        status.textContent=(record?'录制中 · ':'')+(id+1)+' / 6　'+titles[id];
-                    }
-                    if(record)s.recorder.frame(canvas,now);
-                    last=now;
+                if(record)s.recorder.frame(canvas,now);
+                else{
+                    seek.value=t;
+                    seek.setAttribute('aria-valuetext',titles[id]+'，第 '+t.toFixed(1)+' 秒');
+                    time.textContent=t.toFixed(1)+' / '+end+' s';
+                }
+                last=now;
+            }
+            function move(t,paused){
+                cancelAnimationFrame(s.frame);
+                stopTrack();
+                baseTime=Math.max(0,Math.min(end,t));
+                s.paused=paused;
+                dialog.dataset.paused=String(paused);
+                toggle.textContent=paused?(baseTime===end?'重播':'继续'):'暂停';
+                paint(baseTime,performance.now());
+                epoch=clock();
+                if(paused)return;
+                if(buffer&&baseTime<buffer.duration){
+                    source=s.audio.createBufferSource();
+                    source.buffer=buffer;source.connect(s.gain);
+                    source.start(0,baseTime);
                 }
                 s.frame=requestAnimationFrame(tick);
             }
-            s.frame=requestAnimationFrame(tick);
+            function tick(now){
+                if(live!==s||s.done||s.paused)return;
+                const t=position();
+                if(t>=end){
+                    stopTrack();
+                    if(record){
+                        s.done=true;
+                        status.textContent='正在生成影片…';
+                        s.recorder.finish();
+                    }else move(end,true);
+                    return;
+                }
+                if(now-last>=32){
+                    if(now-last>65)slowFrames++;
+                    paint(t,now);
+                }
+                s.frame=requestAnimationFrame(tick);
+            }
+            if(buffer){
+                s.gain=s.audio.createGain();s.gain.gain.value=prefs.volume;
+                s.gain.connect(s.audio.destination);
+                if(output)s.gain.connect(output);
+            }
+            if(!record){
+                s.pause=()=>move(position(),true);
+                s.toggle=()=>move(s.paused&&baseTime===end?0:position(),!s.paused);
+                s.jump=t=>move(t,s.paused||t===end);
+                controls.hidden=false;
+            }
+            move(0,false);
+
         }catch(error){
             if(live!==s)return;
             leave();note.textContent='演出未启动。'+error.message;

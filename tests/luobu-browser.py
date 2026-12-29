@@ -34,6 +34,8 @@ async def main() -> None:
                 ('mobile', 390, 844, 'no-preference', True),
                 ('reduced', 390, 844, 'reduce', True),
             ]:
+                if os.getenv('LUOBU_PREVIEW_ONLY') == '1' and name != 'mobile':
+                    continue
                 context = await browser.new_context(viewport={'width': width, 'height': height},
                     device_scale_factor=1, is_mobile=mobile, has_touch=mobile, reduced_motion=reduced)
                 await context.add_init_script('''
@@ -200,9 +202,32 @@ async def main() -> None:
                         assert '静谧' in await page.locator('#cinema-note').inner_text()
                     else:
                         await page.wait_for_function("document.querySelector('#cinema').dataset.act === '1'")
+                        await page.click('#cinema-toggle')
+                        assert await page.get_attribute('#cinema','data-paused') == 'true'
+                        await page.select_option('#cinema-chapters','2')
+                        assert await page.get_attribute('#cinema','data-act') == '3'
+                        await page.press('#cinema-seek','ArrowRight')
+                        assert abs(float(await page.input_value('#cinema-seek')) - 5.41) < .001
+                        for act, second in enumerate([1.25, 4.5, 6.63, 10, 14.9, 16.45], start=1):
+                            await page.locator('#cinema-seek').evaluate("""(slider,t)=>{
+                                slider.value=t;
+                                slider.dispatchEvent(new Event('input'));
+                            }""",second)
+                            assert await page.get_attribute('#cinema','data-act') == str(act)
+                            await page.screenshot(path=OUT / f'cinema-{act}.png')
+                        await page.press('#cinema-seek','End')
+                        assert await page.inner_text('#cinema-toggle') == '重播'
+                        await page.click('#cinema-toggle')
+                        assert await page.get_attribute('#cinema','data-act') == '1'
+                        assert await page.get_attribute('#cinema','data-paused') == 'false'
                         await page.click('#cinema-close')
                         assert not await page.locator('#cinema canvas').count()
                     await page.click('#settings-close')
+                    if os.getenv('LUOBU_PREVIEW_ONLY') == '1':
+                        assert not errors, errors
+                        reports.append({'case': 'mobile preview', 'result': 'PASS'})
+                        await context.close()
+                        continue
                 # Scenes are drafts until saved. Keep the user's text and portrait.
                 await page.click('#settings')
                 await page.fill('#pref-message', '洛布辛苦了')
@@ -449,7 +474,7 @@ async def main() -> None:
                     assert not await page.locator('#anniversary-badge').is_visible()
                     # A glyph mask may use a font, but the visible canvas must draw particles.
                     particle_stats = await page.evaluate("""async () => {
-                        const {makeShow}=await import('./assets/luobu-cinema.v10.0.mjs');
+                        const {makeShow}=await import('./assets/luobu-cinema.v11.0.mjs');
                         const c=document.createElement('canvas');c.width=390;c.height=720;
                         const ctx=c.getContext('2d',{willReadFrequently:true});
                         const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};
@@ -478,12 +503,20 @@ async def main() -> None:
                     # Exercise the entire six-act export with a real piano track.
                     await page.click('#settings')
                     await page.check('#cinema-piano')
+                    # Collect chapter changes independently of screenshot/encoder latency.
+                    await page.evaluate("""() => {
+                        const d=document.querySelector('#cinema');
+                        window.recordedActs=[];
+                        const observer=new MutationObserver(()=>{
+                            if(d.dataset.act!=='0')recordedActs.push(d.dataset.act);
+                            if(d.dataset.act==='6')observer.disconnect();
+                        });
+                        observer.observe(d,{attributes:true,attributeFilter:['data-act']});
+                    }""")
                     await page.click('#cinema-record')
-                    for act in range(1,7):
-                        await page.wait_for_function(f"document.querySelector('#cinema').dataset.act === '{act}'",timeout=15000)
-                        await page.wait_for_timeout(850)
-                        await page.screenshot(path=OUT / f'cinema-{act}.png')
-                    await page.locator('#cinema-save').wait_for(state='visible',timeout=15000)
+                    assert not await page.locator('#playback').is_visible()
+                    await page.locator('#cinema-save').wait_for(state='visible',timeout=35000)
+                    assert await page.evaluate('recordedActs') == list('123456')
                     await page.wait_for_function("document.querySelector('#cinema-video').videoWidth>0")
                     audio_length = await page.evaluate("""async ()=>{
                         const data=await (await fetch(document.querySelector('#cinema-save').href)).arrayBuffer();

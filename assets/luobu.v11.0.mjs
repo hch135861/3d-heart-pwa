@@ -1,6 +1,6 @@
 try {
 const [{mountCinema,celebrate},{createGalaxy,heartbeat},THREE, { OrbitControls }, core, { createVisuals }, preference, { mountStudio }, interaction, {createSoundEngine}, {createFilmRecorder}, portraitModule] = await Promise.all([
-    import('./luobu-cinema.v10.0.mjs'), import('./luobu-galaxy.v8.0.mjs'), import('../vendor/three.module.js'), import('../vendor/OrbitControls.js'),
+    import('./luobu-cinema.v11.0.mjs'), import('./luobu-galaxy.v8.0.mjs'), import('../vendor/three.module.js'), import('../vendor/OrbitControls.js'),
     import('./luobu-core.v7.7.mjs'), import('./luobu-scene.v8.0.mjs'),
     import('./luobu-preferences.v8.0.mjs'), import('./luobu-studio.v9.0.mjs'),
     import('./luobu-interaction.v7.7.mjs'), import('./luobu-audio.v7.7.mjs'), import('./luobu-film.v9.0.mjs'), import('./luobu-portrait.v9.0.mjs')
@@ -612,7 +612,7 @@ syncButtons();
 document.body.dataset.state = 'idle'; document.body.dataset.ready = 'true';
 window.dispatchEvent(new Event('heartready'));
 startAnimation();
-console.log('❤️ 洛布辛苦啦 · V10.0 · 50,000 粒子');
+console.log('❤️ 洛布辛苦啦 · V11.0 · 50,000 粒子');
 } catch (error) {
     clearTimeout(window.heartLoadTimer);
     console.error('爱心初始化失败：', error);
