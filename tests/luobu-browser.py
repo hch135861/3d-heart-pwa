@@ -169,6 +169,33 @@ async def main() -> None:
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
+                # Scenes are drafts until saved. Keep the user's text and portrait.
+                await page.click('#settings')
+                await page.fill('#pref-message', '洛布辛苦了')
+                for key, theme, story in [('rose','rose','portrait'), ('sky','aurora','journey'),
+                                          ('sun','gold','orbit'), ('night','moon','gentle')]:
+                    await page.click(f'[data-scene="{key}"]')
+                    assert await page.input_value('#pref-theme') == theme
+                    assert await page.input_value('#pref-choreography') == story
+                    assert await page.input_value('#pref-message') == '洛布辛苦了'
+                    assert await page.input_value('#pref-portraitPreset') == 'cutout'
+                    assert await page.locator('[data-scene][aria-pressed=true]').count() == 1
+                assert await page.eval_on_selector('#settings-dialog','d=>d.scrollWidth<=d.clientWidth')
+                await page.screenshot(path=OUT / f'{name}-scenes.png')
+                await page.click('#settings-close')
+                await page.click('#settings')
+                assert await page.input_value('#pref-theme') == 'classic'
+                await page.click('#settings-close')
+                if reduced == 'reduce':
+                    await page.click('#pause')
+                    await page.click('#settings')
+                    await page.click('[data-scene="night"]')
+                    await page.click('#scene-play')
+                    await page.wait_for_function("document.body.dataset.state === 'textHold' && document.body.dataset.paused === 'false'")
+                    await page.wait_for_function("document.body.dataset.state === 'idle'", timeout=15000)
+                    await page.click('#settings')
+                    await page.click('#settings-reset')
+                    await page.click('#settings-apply')
                 # Studio settings, PNG capture, theme persistence and custom message.
                 await page.locator('#settings').click()
                 assert await page.locator('#settings-dialog').is_visible()
