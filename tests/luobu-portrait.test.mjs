@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY,cropPortraitRaster,BUILTIN_PORTRAIT_PATH,BUILTIN_PORTRAITS,resolvePortraitPreset} from '../assets/luobu-portrait.v7.7.mjs';
+import {samplePortrait,portraitLayout,savePortrait,clearPortrait,PORTRAIT_KEY,cropPortraitRaster,BUILTIN_PORTRAIT_PATH,BUILTIN_PORTRAITS,resolvePortraitPreset} from '../assets/luobu-portrait.v8.0.mjs';
 const w=8,h=10,rgba=new Uint8Array(w*h*4);
 for(let y=1;y<9;y++)for(let x=2;x<6;x++){const k=(y*w+x)*4;rgba.set([25+x*40,80+y*12,180,255],k);}
 const p=samplePortrait(rgba,w,h,50000,()=>.5);

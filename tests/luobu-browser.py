@@ -62,7 +62,7 @@ async def main() -> None:
                 assert await page.locator('body').get_attribute('data-choreography') == 'portrait'
                 assert await page.locator('body').get_attribute('data-portrait-style') == 'stardust'
                 if name == 'desktop':
-                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v7.7.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');const old=await m.loadBuiltinPortrait('cutout');return {full:[full.width,full.height],crop:close.crop,old:[old.width,old.height],hasTransparency:old.rgba.some((x,i)=>i%4===3&&x===0),focus:full.focus,oldFocus:old.focus,croppedFocus:close.focus};}""")
+                    frame = await page.evaluate("""async () => {const m=await import('./assets/luobu-portrait.v8.0.mjs');const full=await m.loadBuiltinPortrait();const close=m.cropPortraitRaster(full,'closeup');const old=await m.loadBuiltinPortrait('cutout');return {full:[full.width,full.height],crop:close.crop,old:[old.width,old.height],hasTransparency:old.rgba.some((x,i)=>i%4===3&&x===0),focus:full.focus,oldFocus:old.focus,croppedFocus:close.focus};}""")
                     assert frame['full'] == [512,373], frame
                     assert frame['old'] == [280,364] and frame['hasTransparency'], frame
                     assert frame['focus']['cx'] == .28 and frame['oldFocus']['cx'] == .47, frame
@@ -77,11 +77,11 @@ async def main() -> None:
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v7.7.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v8.0.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
-                            const {scene,heart,heartU,meteors,meteorU,setPortrait} = createVisuals(r,0.2);
+                            const {scene,heart,heartU,meteors,meteorU,setPortrait,gu} = createVisuals(r,0.2);
                             for (const child of scene.children)
                                 child.visible = child.name === 'ambient-nebula';
                             const camera = new THREE.PerspectiveCamera(50,0.5,0.1,100);
@@ -114,13 +114,35 @@ async def main() -> None:
                             let restoreDiff=0;for(let k=0;k<before.length;k++)restoreDiff+=Math.abs(before[k]-restored[k]);
                             // Compare real GPU scene endpoints and confirm continuous stage handoff.
                             const difference=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)n+=Math.abs(a[i]-b[i]);return n;};
+                            // Isolate each new layer and verify it changes real GPU pixels.
+                            const {createGalaxy}=await import('./assets/luobu-galaxy.v8.0.mjs');
+                            const fx=createGalaxy(THREE,scene,heartU,gu);
+                            const prefs={theme:'rose',stars:false,quality:'auto'};
+                            heart.visible=false;
+                            const draw=()=>{r.render(scene,camera);return pixels();};
+                            const emptyLayer=draw();
+                            fx.update(2,prefs,false,true,1);
+                            const falling=draw();
+                            fx.update(6.3,prefs,false,true,1);
+                            if(difference(falling,draw())<5000)throw Error('Petals did not gather');
+                            fx.update(7,prefs,true,true,1);
+                            if(difference(emptyLayer,draw()))throw Error('Reduced motion showed petals');
+                            fx.update(8,prefs,false,false,1);
+                            fx.trace(0,0);
+                            if(difference(emptyLayer,draw())<100)throw Error('Missing fingertip trail');
+                            fx.update(9,prefs,false,false,1);
+                            if(difference(emptyLayer,draw()))throw Error('Trail did not fade');
+                            fx.update(10,{...prefs,stars:true},false,false,1);
+                            if(difference(emptyLayer,draw())<5000)throw Error('Missing spiral');
+                            fx.update(11,prefs,false,false,1);
+                            heart.visible=true;
                             const shape=(phase,progress)=>{heartU.uPhase.value=phase;heartU.uProgress.value=progress;r.render(scene,camera);return pixels();};
                             heartU.uChoreography.value=3;
                             const galaxy=shape(2,1),galaxyStart=shape(3,0),star=shape(3,1),starStart=shape(4,0),message=shape(4,1);
                             const galaxyDiff=difference(galaxy,star),starDiff=difference(star,message);
                             const galaxySeam=difference(galaxy,galaxyStart),starSeam=difference(star,starStart);
                             // Synthetic RGBA only: no personal portrait is stored in source or CI.
-                            const {samplePortrait}=await import('./assets/luobu-portrait.v7.7.mjs');
+                            const {samplePortrait}=await import('./assets/luobu-portrait.v8.0.mjs');
                             const rgba=new Uint8Array(32*64*4);
                             for(let y=4;y<60;y++)for(let x=4;x<28;x++){
                                 const k=(y*32+x)*4;rgba.set(x<16?[240,25,35,255]:[25,70,240,255],k);
@@ -382,6 +404,7 @@ async def main() -> None:
                 if name == 'desktop':
                     # Exercise the real desktop gesture and new choreography; the date stays local.
                     await page.locator('#settings').click()
+                    await page.locator('#pref-quality').select_option('fluid')
                     await page.locator('#pref-gesture').select_option('ripple')
                     await page.locator('#pref-choreography').select_option('orbit')
                     await page.locator('#pref-anniversary').fill('2030-01-01')
@@ -389,6 +412,7 @@ async def main() -> None:
                     await page.locator('#sound-preview').click()
                     await page.wait_for_function("!document.getElementById('sound-preview').disabled")
                     await page.locator('#settings-apply').click()
+                    assert await page.locator('body').get_attribute('data-quality') == 'fluid'
                     assert await page.locator('body').get_attribute('data-gesture') == 'ripple'
                     assert await page.locator('body').get_attribute('data-choreography') == 'orbit'
                     assert await page.locator('#anniversary-badge').is_visible()
