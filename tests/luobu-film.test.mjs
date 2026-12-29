@@ -30,8 +30,11 @@ rec.finish();assert.equal(status,'ready');assert.equal(result.e,'webm');assert.e
 result=null;rec.start(source,0);rec.cancel();assert.equal(status,'idle');assert.equal(result,null);assert.equal(stops,2);
 const unavailable=createFilmRecorder({env:{},createCanvas:makeCanvas,onStatus:s=>status=s});assert.equal(unavailable.start(source,0),false);assert.equal(status,'idle');
 
-const {budget,chapter}=await import('../assets/luobu-cinema.v9.0.mjs');
+const {budget,chapter,doubleBeat}=await import('../assets/luobu-cinema.v9.1.mjs');
 assert.equal(budget('eco',12,16),50000);
 assert.equal(budget('auto',6,4),75000);
 assert.equal(budget('high',8,8),100000);
 assert.deepEqual([0,2.4,5.4,8,12.2,15.4,17.99].map(chapter),[0,1,2,3,4,5,5]);
+assert.ok(doubleBeat(.29)>doubleBeat(.53)&&doubleBeat(.53)>.55);
+assert.ok(doubleBeat(.91)<.001);
+assert.ok(Math.abs(doubleBeat(.29)-doubleBeat(1.46))<1e-9);
