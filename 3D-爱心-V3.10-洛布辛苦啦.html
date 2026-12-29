@@ -9,12 +9,13 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="洛布辛苦啦">
     <meta name="description" content="送给洛布的一颗心：五万颗星尘散开，汇成一句洛布辛苦啦。">
-    <meta name="app-version" content="12.0-luobu">
+    <meta name="app-version" content="13.0-luobu">
     <title>3D 爱心 · 洛布辛苦啦</title>
     <link rel="manifest" href="./luobu.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
     <link rel="stylesheet" href="./assets/luobu.v7.7.css">
+    <link rel="stylesheet" href="./assets/luobu-player.v13.0.css">
     <style>html,body{margin:0;background:#050510;color:#f9dcec} [hidden]{display:none!important}
     #settings-dialog .scenes { grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px }
     .scenes button { padding:8px 4px; border-radius:14px; font-size:14px }
@@ -26,25 +27,9 @@
     .scenes [data-scene="sun"] { background:linear-gradient(120deg,#784529,#401f38) }
     #scene-play,.scenes .hint { grid-column:1/-1 }
     .scenes .hint { margin:3px 0; font-size:12px; color:#d5bfdc }
-    #cinema {width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:0;background:#050410;overflow:hidden}
-    #cinema video {width:100%;height:100%;object-fit:contain}
-    #cinema .bar {position:absolute;z-index:2;inset:max(12px,env(safe-area-inset-top)) 16px auto;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ffe5ea}
-    #cinema-save {position:absolute;bottom:max(74px,calc(64px + env(safe-area-inset-bottom)));left:50%;transform:translateX(-50%);padding:12px 24px;color:#240f25;background:#ffd8db;border-radius:24px;text-decoration:none}
     #settings-dialog .premiere {background:radial-gradient(ellipse at 90% 0,#62274955,transparent 75%),#16142d;border-color:#96617d}
     .premiere .switch-row input {margin:0}
     #cinema-record {background:#ffd4df;border-color:#ffd4df;color:#301830}
-    #cinema canvas {object-fit:contain;cursor:default}
-    #cinema .bar {gap:8px;text-shadow:0 1px 5px #000}
-    #cinema .bar button {padding:8px 14px;flex:none;background:#231831cf}
-    #cinema-status {margin-right:auto}
-    #cinema-still {color:#ffdbb8;border-color:#ad836d}
-    @media(max-width:360px){#cinema .bar{inset-inline:8px;font-size:12px}#cinema .bar button{padding-inline:10px}}
-    #playback {position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(92%,540px);display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 10px;padding:6px 14px 10px;background:#120d24d9;border:1px solid #d9baff40;border-radius:24px;color:#ffe3f2}
-    #playback input {grid-column:1/-1;accent-color:#ffb8d8;height:28px;margin:0;padding:0;cursor:pointer}
-    #playback select {font:inherit;font-size:16px;min-width:0;width:100%;background:#221733;color:inherit;border:1px solid #725270;border-radius:15px;height:44px;padding:0 6px}
-    #playback button {padding:0 14px}
-    #cinema-time {font:12px ui-monospace,monospace;font-variant-numeric:tabular-nums}
-    @media(max-height:480px){#playback{grid-template-columns:auto minmax(104px,1fr) 2fr auto;padding:4px 10px}#playback input{grid-column:auto;grid-area:1/3}}
     </style>
     <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }
@@ -57,7 +42,7 @@
     <button id="retry" type="button" hidden>重新加载</button>
 </div>
 <header id="topbar">
-    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V12.0 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
+    <div class="brand"><strong>FOR 洛布</strong><small id="connection-status">V13.0 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
     <div class="utilities" aria-label="爱心设置、分享与安装">
         <button id="settings" type="button" disabled aria-label="星光设置">设置</button>
         <button id="share" type="button" aria-label="分享这颗爱心">分享</button>
@@ -66,6 +51,10 @@
 </header>
 <div id="hud">
     <button id="update-ready" type="button" hidden>新版本已就绪 · 点击更新</button>
+    <button type="button" id="cinema-quick" disabled aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 2a1 1 0 0 1 1.5-.87l10 6a1 1 0 0 1 0 1.74l-10 6A1 1 0 0 1 3 14Z"/></svg>
+        <span>星河微电影</span><small>18 s</small>
+    </button>
     <p id="install-hint">轻点爱心 · 滑动旋转 · 双指缩放</p>
     <div class="actions" role="group" aria-label="爱心互动">
         <button id="replay" type="button" disabled>播放心意</button>
@@ -81,13 +70,18 @@
  <p id="render-summary" aria-label="当前渲染配置"></p>
  <form id="settings-form">
   <fieldset class="scenes premiere"><legend>星河永恒 · 18 秒微电影</legend>
-   <p class="hint" id="cinema-note" role="status">玫瑰聚成一颗心，再化作你的肖像。观看时可跳到任意一幕，保存无界面的 PNG。影片仅在本机生成。</p>
+   <p class="hint" id="cinema-note" role="status">微电影使用下方选择的主题、文字和肖像。轻点画面可隐藏或显示控件，暂停后可逐幕留影。</p>
    <label for="cinema-format">影片与留影画幅</label>
    <select id="cinema-format">
     <option value="auto">跟随屏幕</option>
     <option value="portrait">竖屏 9∶16</option>
     <option value="square">方形 1∶1</option>
     <option value="wide">横屏 16∶9</option>
+   </select>
+   <label for="cinema-export">成片方式</label>
+   <select id="cinema-export">
+    <option value="auto">自动 · 优先逐帧</option>
+    <option value="realtime">实时录制</option>
    </select>
    <label class="switch-row"><span>原创钢琴曲 <small>开启后随影片保存</small></span><input type="checkbox" id="cinema-piano"></label>
    <button type="button" id="cinema-play">观看六幕</button>
@@ -143,14 +137,15 @@
   <div class="settings-footer"><button id="settings-apply" type="submit">保存设置</button></div>
  </form>
 </dialog>
-<dialog id="cinema" aria-label="星河永恒微电影">
+<dialog id="cinema" aria-label="星河永恒微电影" aria-describedby="cinema-instructions">
+ <p class="sr-only" id="cinema-instructions">点击画面隐藏或显示控件。左右方向键切换章节，Esc 退出。</p>
  <video id="cinema-video" hidden controls playsinline preload="metadata"></video>
  <div class="bar"><span id="cinema-status" role="status"></span><button type="button" id="cinema-still" hidden>保存此帧</button><button type="button" id="cinema-close">关闭</button></div>
  <div id="playback" role="group" aria-label="微电影播放控制" hidden>
-  <input type="range" id="cinema-seek" min="0" max="18" step="0.01" value="0" aria-label="播放进度">
   <button type="button" id="cinema-toggle">暂停</button>
-  <select id="cinema-chapters" aria-label="跳到指定章节"></select>
+  <input type="range" id="cinema-seek" min="0" max="18" step="0.01" value="0" aria-label="播放进度">
   <span id="cinema-time"></span>
+  <div id="cinema-chapters" role="group" aria-label="跳到指定章节"></div>
  </div>
  <a id="cinema-save" hidden download>保存影片</a>
 </dialog>
@@ -176,7 +171,7 @@ window.heartLoadTimer = setTimeout(() => window.showHeartError(
     location.protocol === 'file:' ? '请通过网站链接打开；本地预览需要 HTTP 服务。' : '星光还没准备好，请检查网络后重新加载。'
 ), 15000);
 </script>
-<script type="module" src="./assets/luobu.v12.0.mjs"></script>
-<script src="./assets/luobu-pwa.v12.0.js" defer></script>
+<script type="module" src="./assets/luobu.v13.0.mjs"></script>
+<script src="./assets/luobu-pwa.v13.0.js" defer></script>
 </body>
 </html>

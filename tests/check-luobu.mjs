@@ -7,8 +7,40 @@ const read = path => readFile(new URL(path, root), 'utf8');
 const html = await read('luobu.html');
 const named = '3D-爱心-V3.10-洛布辛苦啦.html';
 assert.equal(html, await read(named));
-const app = await read('assets/luobu.v12.0.mjs');
-const {particleHeart,movieSize}=await import('../assets/luobu-cinema.v12.0.mjs');
+const app = await read('assets/luobu.v13.0.mjs');
+const {particleHeart,movieSize}=await import('../assets/luobu-cinema.v13.0.mjs');
+const {pointFrame,makeOpening,tonesFor}=await import('../assets/luobu-stardust.v13.0.mjs');
+{
+    // Exact subpixel footprints at both edges, no horizontal wrap, saturating RGB.
+    const blank=new Uint8ClampedArray(3*2*4);
+    let result;
+    const context={createImageData(){return {data:blank.slice()};},putImageData(image){result=image.data;}};
+    const frame=pointFrame(context,{getImageData(){return {data:blank};}},3,2);
+    frame.clear();
+    frame.dot(-1.5,-.46,1,1,[200,80,20]);
+    frame.dot(1.5,.54,1,1,[240,8,0]);
+    frame.present();
+    assert.deepEqual([...result],[100,40,10,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,120,4,0,0]);
+    frame.dot(-1,-.46,1,1,[255,15,30]);frame.present();
+    assert.deepEqual([...result.slice(0,3)],[255,55,40]);
+    frame.clear();frame.present();assert.deepEqual(result,blank);
+}
+assert.equal(new Set(['classic','moon','aurora','gold','rose'].map(t=>JSON.stringify(tonesFor(t).heart))).size,5);
+assert.deepEqual(tonesFor('invalid'),tonesFor('classic'));
+for(const eco of [true,false]){
+    const opening=makeOpening(390,eco,tonesFor('classic'));
+    for(const time of [0,1.25,2.4,4.5,5.06]){
+        let n=0;
+        opening.draw((x,y,d,a,color)=>{
+            assert.ok(Number.isFinite(x+y+d) && d>0 && a>0 && a<=1);
+            assert.ok(color.length===3 && color.every(v=>v>=0&&v<=255));
+            if(time===5.06)assert.ok(Math.abs(x-opening.end[n*2])<1e-4&&Math.abs(y-opening.end[n*2+1])<1e-4);
+            n++;
+        },time,1);
+        assert.equal(n*2,opening.end.length);
+    }
+}
+console.log('PASS: clipping, additive coverage, palette selection, galaxy and rose endpoints');
 assert.deepEqual(movieSize('portrait',390,844,3,false),[608,1080]);
 assert.deepEqual(movieSize('wide',390,844,3,false),[1080,608]);
 assert.deepEqual(movieSize('square',390,844,3,true),[720,720]);
@@ -17,22 +49,24 @@ assert.deepEqual(movieSize('auto',390,844,1,true),[332,720]);
 for(const eco of [true,false]){
     const render=particleHeart(390,eco);
     let points=0,top=0,bottom=0,gap=0;
-    const ctx={save(){},restore(){},fillRect(x,y,w,h){
-        assert.ok(Number.isFinite(x+y+w+h) && w===h && w>0 && w<4);
+    const dot=(x,y,size,alpha,color)=>{
+        assert.ok(Number.isFinite(x+y+size) && size>0 && size<4);
+        assert.ok(alpha>=0 && alpha<=1);
+        assert.equal(color.length,3);
         points++;
         if(y < -110){top++;if(Math.abs(x)<15)gap++;}
         if(y > 90)bottom++;
-    }};
-    render(ctx,1.23,1);
+    };
+    render(dot,1.23,1);
     assert.equal(points,eco?16000:28000);
     assert.ok(top>500 && bottom>100 && gap===0,'two lobes, open notch and pointed base');
     const full=points;
-    points=0;render(ctx,1.23,1,2);assert.equal(points,full/2);
+    points=0;render(dot,1.23,1,2);assert.equal(points,full/2);
 }
 console.log('PASS: point-only heart, open notch, depth samples and adaptive point count');
 const core = await read('assets/luobu-core.v7.7.mjs');
 const scene = await read('assets/luobu-scene.v8.0.mjs');
-const pwa = await read('assets/luobu-pwa.v12.0.js');
+const pwa = await read('assets/luobu-pwa.v13.0.js');
 const css = await read('assets/luobu.v7.7.css');
 for (const pattern of [/visibilitychange/, /cancelAnimationFrame/, /pointercancel/, /prefers-reduced-motion/, /webglcontextlost/, /syncButtons/, /createFrameClock/, /uHeartScale/]) assert.match(app,pattern);
 assert.match(core,/COUNT = 50000/);
@@ -49,8 +83,8 @@ assert.match(ambient,/frustumCulled = false/);
 assert.doesNotMatch(ambient,/RingGeometry|discard/);
 assert.match(scene.slice(scene.indexOf('const shock =')),/new THREE\.RingGeometry\(0\.92, 1\.0, 128\)/);
 assert.doesNotMatch(app,/\.needsUpdate|idleFrameDebt/);
-assert.match(html,/12\.0-luobu/);
-assert.match(pwa,/const VERSION = '12\.0-luobu'/);
+assert.match(html,/13\.0-luobu/);
+assert.match(pwa,/const VERSION = '13\.0-luobu'/);
 assert.match(css,/safe-area-inset-bottom/);
 assert.match(pwa,/controllerchange/);
 assert.match(html,/id="settings-dialog"/);
@@ -89,7 +123,7 @@ assert.match(scene,/aPortraitRadius/);
 assert.match(html,/id="portrait-capture"/);
 const {spawnSync} = await import('node:child_process');
 const {fileURLToPath} = await import('node:url');
-for (const path of ['assets/luobu.v12.0.mjs','assets/luobu-cinema.v12.0.mjs','assets/luobu-galaxy.v8.0.mjs','assets/luobu-core.v7.7.mjs','assets/luobu-scene.v8.0.mjs','assets/luobu-pwa.v12.0.js','assets/luobu-preferences.v8.0.mjs','assets/luobu-studio.v9.0.mjs','assets/luobu-interaction.v7.7.mjs','assets/luobu-audio.v7.7.mjs','assets/luobu-film.v9.0.mjs','assets/luobu-portrait.v9.0.mjs','service-worker.js']) {
+for (const path of ['assets/luobu.v13.0.mjs','assets/luobu-cinema.v13.0.mjs','assets/luobu-stardust.v13.0.mjs','assets/luobu-export.v13.0.mjs','assets/luobu-galaxy.v8.0.mjs','assets/luobu-core.v7.7.mjs','assets/luobu-scene.v8.0.mjs','assets/luobu-pwa.v13.0.js','assets/luobu-preferences.v8.0.mjs','assets/luobu-studio.v9.0.mjs','assets/luobu-interaction.v7.7.mjs','assets/luobu-audio.v7.7.mjs','assets/luobu-film.v9.0.mjs','assets/luobu-portrait.v9.0.mjs','service-worker.js']) {
     const result = spawnSync(process.execPath,['--check',fileURLToPath(new URL(path,root))],{encoding:'utf8'});
     assert.equal(result.status,0,result.stderr);
 }
@@ -108,6 +142,9 @@ if (!fixtures) {
     for (const match of html.matchAll(/(?:src|href)="(\.\/[^"#]+)"/g)) await access(new URL(match[1], root));
     const builtin = await readFile(new URL('assets/luobu-portrait-builtin.v7.4.webp',root));
     const {createHash} = await import('node:crypto');
+    const muxer=(await read('vendor/mediabunny-1.66.8/mediabunny.min.mjs')).replaceAll('\r\n','\n');
+    assert.equal(createHash('sha256').update(muxer).digest('hex'),'e3792bdb58f6ea8de3d74a30b380057661a7621447a54df21090a0b3c8da8d8b');
+    assert.match(await read('vendor/mediabunny-1.66.8/LICENSE'),/Mozilla Public License/);
     assert.equal(builtin.length,22836);
     assert.equal(builtin.subarray(8,12).toString(),'WEBP');
     assert.equal(createHash('sha1').update('blob '+builtin.length+'\0').update(builtin).digest('hex'),'afee6e05c8278cc555e5d88b11d3fe48a46ff199');
@@ -170,12 +207,12 @@ for (const name of ['heart-pwa-v3.12-bus21', 'heart-pwa-%2Fother-app%2F-old', 'u
 assert.match(await (await request('./luobu.html')).text(), /洛布辛苦啦/);
 serverStatus = 503; assert.equal((await request('./luobu.html')).status, 200); serverStatus = 200;
 online = false;
-for (const path of ['./luobu.html', './' + named, './luobu.html?v=12.0']) {
-    const response = await request(path); assert.equal(response.status, 200); assert.match(await response.text(), /12\.0-luobu/);
+for (const path of ['./luobu.html', './' + named, './luobu.html?v=13.0']) {
+    const response = await request(path); assert.equal(response.status, 200); assert.match(await response.text(), /13\.0-luobu/);
 }
 const home = await (await request('./index.html')).text();
 assert.match(home, /const LOVE_TEXT = 'I LOVE YOU'/); assert.doesNotMatch(home, /洛布辛苦啦/);
-for (const path of ['./vendor/three.module.js', './assets/luobu.v7.7.css', './assets/luobu.v12.0.mjs', './assets/luobu.v9.1.mjs', './assets/luobu.v9.0.mjs', './assets/luobu.v8.0.mjs', './assets/luobu-cinema.v12.0.mjs', './assets/luobu-piano.v9.0.mp3', './assets/luobu-galaxy.v8.0.mjs', './assets/luobu.v7.8.mjs', './assets/luobu-pwa.v12.0.js', './assets/luobu-core.v7.7.mjs', './assets/luobu-scene.v8.0.mjs', './assets/luobu-preferences.v8.0.mjs', './assets/luobu-studio.v9.0.mjs', './assets/luobu-interaction.v7.7.mjs', './assets/luobu-audio.v7.7.mjs', './assets/luobu-film.v9.0.mjs', './assets/luobu-portrait.v9.0.mjs', './assets/luobu-portrait-builtin.v7.4.webp', './assets/luobu-portrait-builtin.v7.3.webp', './assets/luobu-scene.v7.6.mjs', './assets/luobu-scene.v7.5.mjs', './assets/luobu-scene.v7.4.mjs', './assets/luobu-scene.v7.3.mjs', './assets/luobu-scene.v7.2.mjs', './assets/luobu-scene.v7.1.mjs', './assets/luobu-scene.v7.0.mjs', './assets/luobu-scene.v6.0.mjs', './assets/luobu-scene.v5.0.mjs', './assets/luobu-scene.v4.1.mjs', './assets/luobu.v3.13.mjs', './assets/luobu-scene.v4.0.mjs', './assets/luobu.v4.0.mjs'])
+for (const path of ['./vendor/three.module.js', './assets/luobu.v7.7.css', './assets/luobu.v13.0.mjs', './assets/luobu-stardust.v13.0.mjs', './assets/luobu-player.v13.0.css', './assets/luobu-export.v13.0.mjs', './vendor/mediabunny-1.66.8/mediabunny.min.mjs', './assets/luobu.v12.0.mjs', './assets/luobu-cinema.v12.0.mjs', './assets/luobu-pwa.v12.0.js', './assets/luobu.v9.1.mjs', './assets/luobu.v9.0.mjs', './assets/luobu.v8.0.mjs', './assets/luobu-cinema.v13.0.mjs', './assets/luobu-piano.v9.0.mp3', './assets/luobu-galaxy.v8.0.mjs', './assets/luobu.v7.8.mjs', './assets/luobu-pwa.v13.0.js', './assets/luobu-core.v7.7.mjs', './assets/luobu-scene.v8.0.mjs', './assets/luobu-preferences.v8.0.mjs', './assets/luobu-studio.v9.0.mjs', './assets/luobu-interaction.v7.7.mjs', './assets/luobu-audio.v7.7.mjs', './assets/luobu-film.v9.0.mjs', './assets/luobu-portrait.v9.0.mjs', './assets/luobu-portrait-builtin.v7.4.webp', './assets/luobu-portrait-builtin.v7.3.webp', './assets/luobu-scene.v7.6.mjs', './assets/luobu-scene.v7.5.mjs', './assets/luobu-scene.v7.4.mjs', './assets/luobu-scene.v7.3.mjs', './assets/luobu-scene.v7.2.mjs', './assets/luobu-scene.v7.1.mjs', './assets/luobu-scene.v7.0.mjs', './assets/luobu-scene.v6.0.mjs', './assets/luobu-scene.v5.0.mjs', './assets/luobu-scene.v4.1.mjs', './assets/luobu.v3.13.mjs', './assets/luobu-scene.v4.0.mjs', './assets/luobu.v4.0.mjs'])
     assert.equal((await request(path, 'cors')).status, 200);
 const bundled = await request('./assets/luobu-portrait-builtin.v7.4.webp','cors');
 assert.equal(bundled.status,200);assert.equal((await bundled.arrayBuffer()).byteLength,22836);
@@ -188,5 +225,5 @@ assert.equal(await request('https://example.test/other-app/page.html'), undefine
 assert.equal(await request('https://other.test/page.html'), undefined);
 assert.equal(await request('./luobu.html', 'cors', 'POST'), undefined);
 let version; handlers.get('message')({ data: { type: 'HEART_VERSION' }, ports: [{ postMessage(data) { version = data.version; } }] });
-assert.equal(version, '12.0-luobu');
+assert.equal(version, '13.0-luobu');
 console.log('PASS: source invariants, entry equality, offline assets, failed install safety, scoped cache isolation, query URLs, 503 fallback, bus routing, version messages.');

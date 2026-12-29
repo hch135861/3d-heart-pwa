@@ -14,12 +14,94 @@ import threading
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+MOVIE_ONLY = os.getenv('LUOBU_MOVIE_ONLY') == '1'
+WEBKIT = os.getenv('LUOBU_WEBKIT') == '1'
+PREVIEW_ONLY = WEBKIT or os.getenv('LUOBU_PREVIEW_ONLY') == '1'
 OUT = ROOT / 'test-results'
-OUT.mkdir(exist_ok=True)
+if WEBKIT:
+    OUT = OUT / 'webkit'
+OUT.mkdir(exist_ok=True, parents=True)
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.mjs': 'text/javascript', '.js': 'text/javascript'}
     def log_message(self, *_):
         pass
+
+async def check_movie(page):
+    # Exercise the entire six-act export with a real piano track.
+    await page.click('#settings')
+    await page.select_option('#cinema-format','portrait')
+    await page.check('#cinema-piano')
+    if os.getenv('LUOBU_WEBM_ONLY') == '1':
+        # Simulate an unavailable AVC encoder, but still encode and decode the real WebM.
+        await page.evaluate("""() => {
+            const probe=VideoEncoder.isConfigSupported.bind(VideoEncoder);
+            VideoEncoder.isConfigSupported=c=>c.codec.startsWith('avc')?
+                Promise.resolve({supported:false,config:c}):probe(c);
+        }""")
+    # Stop while encoding and verify the incomplete result cannot leak into a second run.
+    await page.click('#cinema-record')
+    await page.wait_for_function("document.querySelector('#cinema').dataset.act==='1'")
+    await page.click('#cinema-close')
+    assert not await page.locator('#cinema canvas').count()
+    assert not await page.get_attribute('#cinema-save','href')
+    # Collect chapter changes independently of screenshot/encoder latency.
+    await page.evaluate("""() => {
+        const d=document.querySelector('#cinema');
+        window.recordedActs=[];
+        const observer=new MutationObserver(()=>{
+            if(d.dataset.act!=='0')recordedActs.push(d.dataset.act);
+            if(d.dataset.act==='6')observer.disconnect();
+        });
+        observer.observe(d,{attributes:true,attributeFilter:['data-act']});
+    }""")
+    await page.click('#cinema-record')
+    assert not await page.locator('#playback').is_visible()
+    await page.wait_for_function("document.querySelector('#cinema').dataset.fps==='30'")
+    await page.wait_for_function("""() => !document.querySelector('#cinema-save').hidden ||
+        !document.querySelector('#cinema').open""",timeout=120000)
+    assert await page.locator('#cinema-save').is_visible(), await page.inner_text('#cinema-note')
+    mode = await page.get_attribute('#cinema','data-export')
+    frames = await page.get_attribute('#cinema','data-encoded')
+    assert mode == 'frames' and frames == '540', (mode,frames,await page.inner_text('#cinema-status'))
+    assert await page.evaluate('recordedActs') == list('123456')
+    await page.wait_for_function("document.querySelector('#cinema-video').videoWidth>0")
+    assert await page.locator('#cinema-video').evaluate('v=>Math.abs(v.videoWidth/v.videoHeight-9/16)<.005')
+    stats = await page.evaluate("""async ()=>{
+        const data=await (await fetch(document.querySelector('#cinema-save').href)).arrayBuffer();
+        const audio=new AudioContext();
+        const {Input,BufferSource,ALL_FORMATS}=await import('./vendor/mediabunny-1.66.8/mediabunny.min.mjs');
+        const movie=new Input({source:new BufferSource(data),formats:ALL_FORMATS});
+        try{
+            const track=await movie.getPrimaryVideoTrack(),stats=await track.computePacketStats();
+            const sound=await movie.getPrimaryAudioTrack();
+            return {video:await track.getCodec(),audio:await sound.getCodec(),frames:stats.packetCount,
+                fps:stats.averagePacketRate,seconds:await track.computeDuration(),
+                audioSeconds:(await audio.decodeAudioData(data.slice(0))).duration};
+        }finally{movie.dispose();await audio.close();}
+    }""")
+    print('Encoded movie:',stats,flush=True)
+    assert stats['frames'] == 540 and abs(stats['fps']-30) < .01 and abs(stats['seconds']-18) < .01, stats
+    assert 17.9 < stats['audioSeconds'] < 18.1, stats
+    if os.getenv('LUOBU_WEBM_ONLY') == '1':
+        assert stats['video']=='vp8' and stats['audio']=='opus', stats
+    if os.getenv('LUOBU_SAVE_PREVIEW') == '1':
+        async with page.expect_download() as recorded:
+            await page.click('#cinema-save')
+        movie = await recorded.value
+        await movie.save_as(OUT / movie.suggested_filename)
+        assert (OUT / movie.suggested_filename).stat().st_size > 10000
+    await page.click('#cinema-close')
+    await page.select_option('#cinema-export','realtime')
+    await page.uncheck('#cinema-piano')
+    await page.click('#cinema-record')
+    await page.wait_for_function("document.querySelector('#cinema').dataset.export==='realtime'")
+    await page.wait_for_function("document.querySelector('#cinema').dataset.act==='1'")
+    await page.click('#cinema-close')
+    assert not await page.locator('#cinema canvas').count()
+    assert not await page.get_attribute('#cinema-save','href')
+    await page.select_option('#cinema-export','auto')
+    await page.click('#settings-close')
+
 
 async def main() -> None:
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(QuietHandler, directory=str(ROOT.parent)))
@@ -28,13 +110,18 @@ async def main() -> None:
     reports = []
     try:
         async with async_playwright() as p:
-            browser = await p.chromium.launch(headless=True, args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            if WEBKIT:
+                browser = await p.webkit.launch(headless=True)
+            else:
+                browser = await p.chromium.launch(headless=True, args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
             for name, width, height, reduced, mobile in [
                 ('desktop', 1280, 800, 'no-preference', False),
                 ('mobile', 390, 844, 'no-preference', True),
                 ('reduced', 390, 844, 'reduce', True),
             ]:
-                if os.getenv('LUOBU_PREVIEW_ONLY') == '1' and name != 'mobile':
+                if MOVIE_ONLY and name != 'desktop':
+                    continue
+                if not MOVIE_ONLY and PREVIEW_ONLY and name != 'mobile':
                     continue
                 context = await browser.new_context(viewport={'width': width, 'height': height},
                     device_scale_factor=1, is_mobile=mobile, has_touch=mobile, reduced_motion=reduced)
@@ -55,7 +142,16 @@ async def main() -> None:
                 # Record shader errors separately from intentionally simulated offline HTTP failures.
                 page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' and 'THREE' in msg.text else None)
                 await page.goto(base + 'luobu.html')
+                if WEBKIT:
+                    await page.wait_for_function("document.body.dataset.ready === 'true' || !document.querySelector('#retry').hidden")
+                    assert await page.locator('#retry').is_hidden(), (await page.inner_text('#load-message'),errors)
                 await page.wait_for_function("document.body.dataset.ready === 'true'", timeout=60000)
+                if MOVIE_ONLY:
+                    await check_movie(page)
+                    assert not errors, errors
+                    reports.append({'case': 'movie', 'result': 'PASS'})
+                    await context.close()
+                    continue
                 assert await page.locator('body').get_attribute('data-particles') == '50000'
                 assert await page.locator('#replay').is_enabled()
                 assert await page.locator('#portrait-play').is_enabled()
@@ -195,18 +291,85 @@ async def main() -> None:
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
                 if mobile:
+                    await page.tap('#cinema-quick')
+                    assert await page.locator('#cinema').is_visible()
+                    assert not await page.locator('#settings-dialog').is_visible()
+                    assert await page.get_attribute('#cinema','data-quiet') == str(reduced == 'reduce').lower()
+                    if reduced != 'reduce':
+                        seek = page.locator('#cinema-seek')
+                        box = await seek.bounding_box()
+                        x,y = box['x'], box['y'] + box['height']/2
+                        await page.mouse.move(x+box['width']*.28,y)
+                        await page.mouse.down()
+                        await page.mouse.move(x+box['width']*.58,y,steps=5)
+                        assert await page.get_attribute('#cinema','data-paused') == 'true'
+                        assert 8 < float(await seek.input_value()) < 12.2, await seek.input_value()
+                        await page.mouse.up()
+                        await page.wait_for_function("document.querySelector('#cinema').dataset.paused==='false'")
+                        await page.emulate_media(reduced_motion='reduce')
+                        await page.wait_for_function("document.querySelector('#cinema').dataset.quiet==='true'")
+                        assert not await seek.is_visible()
+                        assert await page.get_attribute('#cinema','data-paused') == 'true'
+                        await page.emulate_media(reduced_motion='no-preference')
+                        # Restoring normal motion never starts playback unprompted.
+                        assert await page.get_attribute('#cinema','data-paused') == 'true'
+                    await page.tap('#cinema-close')
+                    assert not await page.locator('#cinema canvas').count()
+                    assert await page.locator('#settings').is_enabled()
                     await page.click('#settings')
+                    if os.getenv('LUOBU_BENCHMARK') == '1' and reduced != 'reduce':
+                        # Measure full paint + pixel readback in the same browser, size and particle tier.
+                        timings = await page.evaluate("""async () => {
+                            const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};
+                            const prefs={message:'洛布辛苦啦',portraitCrop:'full',theme:'classic'};
+                            const scenes=[1.25,2.4,4.5,5.4,6.63,8,10,12.2,14.9,16.45];
+                            const versions=['12.0','13.0'];
+                            const tests=await Promise.all(versions.map(async v=>{
+                                const {makeShow}=await import('./assets/luobu-cinema.v'+v+'.mjs');
+                                const c=document.createElement('canvas');c.width=404;c.height=720;
+                                const g=c.getContext('2d',{willReadFrequently:true});
+                                const start=performance.now(),draw=makeShow(c,raster,prefs,50000);
+                                return {init:performance.now()-start,draw,g,samples:scenes.map(()=>[])};
+                            }));
+                            for(let j=-1;j<7;j++){
+                                for(const [i,t] of scenes.entries()){
+                                    for(const v of j%2?[0,1]:[1,0]){
+                                        const {draw,g,samples}=tests[v],start=performance.now();
+                                        draw(t+.007*j);g.getImageData(0,0,1,1);
+                                        if(j>=0)samples[i].push(performance.now()-start);
+                                    }
+                                }
+                            }
+                            return {scenes,versions:tests.map(({init,samples},i)=>({
+                                v:versions[i],init:Math.round(init),ms:samples.map(a=>+a.sort((a,b)=>a-b)[3].toFixed(2))
+                            }))};
+                        }""")
+                        print('Cinema render comparison',timings,flush=True)
                     await page.select_option('#cinema-format','square')
                     await page.click('#cinema-play')
                     if reduced == 'reduce':
-                        assert not await page.locator('#cinema').is_visible()
                         assert '静谧' in await page.locator('#cinema-note').inner_text()
+                        assert await page.locator('#cinema').is_visible()
+                        assert await page.locator('#cinema-piano').is_disabled()
+                        assert await page.locator('#cinema-record').is_disabled()
+                        assert not await page.locator('#cinema-toggle').is_visible()
+                        assert not await page.locator('#cinema-seek').is_visible()
+                        assert await page.get_attribute('#cinema','data-paused') == 'true'
+                        await page.click('#cinema-chapters button:nth-child(2)')
+                        assert await page.get_attribute('#cinema','data-act') == '2'
+                        await page.keyboard.press('ArrowRight')
+                        assert await page.get_attribute('#cinema','data-act') == '3'
+                        assert await page.input_value('#cinema-seek') == '6.63'
+                        await page.screenshot(path=OUT / 'quiet-gallery.png')
+                        await page.click('#cinema-close')
                     else:
                         await page.wait_for_function("document.querySelector('#cinema').dataset.act === '1'")
                         await page.click('#cinema-toggle')
                         assert await page.get_attribute('#cinema','data-paused') == 'true'
                         assert await page.eval_on_selector('#playback', 'd=>d.scrollWidth<=d.clientWidth')
-                        await page.select_option('#cinema-chapters','2')
+                        assert await page.get_attribute('#cinema','data-fps') == '60'
+                        await page.click('#cinema-chapters button:nth-child(3)')
+                        assert await page.locator('#cinema-chapters [aria-current=step]').inner_text() == '心跳'
                         assert await page.get_attribute('#cinema','data-act') == '3'
                         await page.press('#cinema-seek','ArrowRight')
                         assert abs(float(await page.input_value('#cinema-seek')) - 6.64) < .001
@@ -225,6 +388,32 @@ async def main() -> None:
                             }""",second)
                             assert await page.get_attribute('#cinema','data-act') == str(act)
                             await page.screenshot(path=OUT / f'cinema-{act}.png')
+                            if act in (1,2,6):
+                                raw = await page.locator('#cinema canvas').evaluate("c=>c.toDataURL('image/png').split(',')[1]")
+                                (OUT / f'frame-{act}.png').write_bytes(base64.b64decode(raw))
+                        for w,h in [(320,568),(844,390),(width,height)]:
+                            await page.set_viewport_size({'width':w,'height':h})
+                            assert await page.locator('#cinema').evaluate("""d=>{
+                                const items=d.querySelectorAll('button:not([hidden]),input:not([hidden])');
+                                const bounds=Array.from(items,b=>b.getBoundingClientRect());
+                                return bounds.every((r,i)=>r.width>=40&&r.height>=40&&r.x>=0&&r.y>=0&&
+                                    r.right<=innerWidth&&r.bottom<=innerHeight&&
+                                    bounds.every((s,j)=>i===j||r.right<=s.x||s.right<=r.x||r.bottom<=s.y||s.bottom<=r.y));
+                            }"""), (w,h)
+                            if w==844:
+                                await page.screenshot(path=OUT / 'cinema-landscape.png')
+                        box = await page.locator('#cinema-seek').bounding_box()
+                        x,y = box['x'],box['y']+box['height']/2
+                        await page.mouse.move(x+box['width']*.3,y)
+                        await page.mouse.down()
+                        await page.mouse.move(x+box['width']*.58,y,steps=4)
+                        await page.mouse.up()
+                        assert 8 < float(await page.input_value('#cinema-seek')) < 12.2
+                        assert await page.get_attribute('#cinema','data-paused') == 'true'
+                        await page.tap('#cinema canvas')
+                        assert not await page.locator('#playback').is_visible()
+                        await page.tap('#cinema canvas')
+                        assert await page.locator('#playback').is_visible()
                         await page.press('#cinema-seek','End')
                         assert await page.inner_text('#cinema-toggle') == '重播'
                         await page.click('#cinema-toggle')
@@ -232,10 +421,27 @@ async def main() -> None:
                         assert await page.get_attribute('#cinema','data-paused') == 'false'
                         await page.click('#cinema-close')
                         assert not await page.locator('#cinema canvas').count()
+                        # Draft preview uses the chosen palette. Leaving settings
+                        # must not leak that draft to the one-tap home player.
+                        await page.select_option('#pref-theme','aurora')
+                        await page.select_option('#pref-quality','fluid')
+                        await page.select_option('#cinema-format','wide')
+                        await page.click('#cinema-play')
+                        assert await page.get_attribute('#cinema','data-theme') == 'aurora'
+                        assert await page.get_attribute('#cinema','data-fps') == '120'
+                        await page.click('#cinema-toggle')
+                        await page.click('#cinema-chapters button:nth-child(3)')
+                        await page.screenshot(path=OUT / 'cinema-aurora.png')
+                        await page.keyboard.press('Escape')
+                        await page.locator('#cinema').wait_for(state='hidden')
+                        await page.select_option('#cinema-format','auto')
                     await page.click('#settings-close')
-                    if os.getenv('LUOBU_PREVIEW_ONLY') == '1':
+                    await page.tap('#cinema-quick')
+                    assert await page.get_attribute('#cinema','data-theme') == 'classic'
+                    await page.tap('#cinema-close')
+                    if PREVIEW_ONLY:
                         assert not errors, errors
-                        reports.append({'case': 'mobile preview', 'result': 'PASS'})
+                        reports.append({'case': 'WebKit preview' if WEBKIT else 'Chromium preview', 'result': 'PASS'})
                         await context.close()
                         continue
                 # Scenes are drafts until saved. Keep the user's text and portrait.
@@ -484,62 +690,38 @@ async def main() -> None:
                     assert not await page.locator('#anniversary-badge').is_visible()
                     # A glyph mask may use a font, but the visible canvas must draw particles.
                     particle_stats = await page.evaluate("""async () => {
-                        const {makeShow}=await import('./assets/luobu-cinema.v12.0.mjs');
+                        const {makeShow}=await import('./assets/luobu-cinema.v13.0.mjs');
                         const c=document.createElement('canvas');c.width=390;c.height=720;
                         const ctx=c.getContext('2d',{willReadFrequently:true});
                         const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};
                         const draw=makeShow(c,raster,{message:'洛布辛苦啦愿星光一直伴你',portraitCrop:'full'},50000);
-                        const rect=ctx.fillRect.bind(ctx);
-                        let dots=0;
+                        const put=ctx.putImageData.bind(ctx);
+                        let uploads=0;
                         ctx.fillText=()=>{throw Error('Solid text in the movie');};
-                        ctx.fillRect=(x,y,w,h)=>{if(w<6&&h<6)dots++;rect(x,y,w,h);};
-                        return [6.3,8-0.6,12.6,14.9,16.8,5.4,8].map(t=>{
-                            dots=0;draw(t);
+                        ctx.putImageData=(...args)=>{uploads++;put(...args);};
+                        return [6.3,8-0.6,12.6,14.9,16.8,5.4,8,2.4,12.2,6.3].map(t=>{
+                            uploads=0;draw(t);
                             const pixels=ctx.getImageData(0,0,c.width,c.height).data;
-                            let upper=0,lower=0;
+                            let upper=0,lower=0,light=0;
                             for(let i=0;i<pixels.length;i+=4){
                                 if(pixels[i]>145&&pixels[i+1]>95){
                                     if(i/4/c.width<c.height*.48)upper++;else lower++;
                                 }
+                                light+=pixels[i]+pixels[i+1]+pixels[i+2];
                             }
-                            return {dots,upper,lower};
+                            return {uploads,upper,lower,light};
                         });
                     }""")
+                    assert particle_stats[0] == particle_stats[-1], particle_stats
+                    assert all(frame['uploads'] == 1 for frame in particle_stats), particle_stats
                     for frame in particle_stats[:2]:
-                        assert frame['dots'] > 10000 and min(frame['upper'],frame['lower']) > 100, frame
-                    assert particle_stats[3]['dots'] > particle_stats[2]['dots']*2
+                        assert min(frame['upper'],frame['lower']) > 100, frame
+                    assert particle_stats[3]['light'] > particle_stats[2]['light'], particle_stats
                     for frame in particle_stats[3:5]:
-                        assert frame['dots'] > 1400 and min(frame['upper'],frame['lower']) > 400, frame
+                        assert min(frame['upper'],frame['lower']) > 400, frame
                     for frame in particle_stats[5:]:
-                        assert frame['dots'] > 10000 and min(frame['upper'],frame['lower']) > 50, frame
-                    # Exercise the entire six-act export with a real piano track.
-                    await page.click('#settings')
-                    await page.select_option('#cinema-format','portrait')
-                    await page.check('#cinema-piano')
-                    # Collect chapter changes independently of screenshot/encoder latency.
-                    await page.evaluate("""() => {
-                        const d=document.querySelector('#cinema');
-                        window.recordedActs=[];
-                        const observer=new MutationObserver(()=>{
-                            if(d.dataset.act!=='0')recordedActs.push(d.dataset.act);
-                            if(d.dataset.act==='6')observer.disconnect();
-                        });
-                        observer.observe(d,{attributes:true,attributeFilter:['data-act']});
-                    }""")
-                    await page.click('#cinema-record')
-                    assert not await page.locator('#playback').is_visible()
-                    await page.locator('#cinema-save').wait_for(state='visible',timeout=35000)
-                    assert await page.evaluate('recordedActs') == list('123456')
-                    await page.wait_for_function("document.querySelector('#cinema-video').videoWidth>0")
-                    assert await page.locator('#cinema-video').evaluate('v=>Math.abs(v.videoWidth/v.videoHeight-9/16)<.005')
-                    audio_length = await page.evaluate("""async ()=>{
-                        const data=await (await fetch(document.querySelector('#cinema-save').href)).arrayBuffer();
-                        const audio=new AudioContext();
-                        try{return (await audio.decodeAudioData(data)).duration;}finally{await audio.close();}
-                    }""")
-                    assert 16 < audio_length < 22, audio_length
-                    await page.click('#cinema-close')
-                    await page.click('#settings-close')
+                        assert min(frame['upper'],frame['lower']) > 50, frame
+                    await check_movie(page)
                     # V7: full multi-stage journey with real native canvas recording.
                     await page.locator('#settings').click()
                     await page.locator('#pref-choreography').select_option('journey')
@@ -626,13 +808,19 @@ async def main() -> None:
                     await page.locator('#pref-portraitPreset').select_option('rose')
                     await page.locator('#settings-apply').click()
                     assert await page.locator('body').get_attribute('data-portrait-preset') == 'rose'
+                    await page.tap('#cinema-quick')
+                    await page.click('#cinema-toggle')
+                    await page.click('#cinema-chapters button:nth-child(4)')
+                    assert await page.get_attribute('#cinema','data-act') == '4'
+                    await page.click('#cinema-close')
                 assert not errors, errors
                 reports.append({'case': name, 'result': 'PASS', 'checks': ['50k particles', 'story', 'studio preferences', 'PNG capture', 'focus mode', 'local persistence', 'pause', 'context recovery', 'install dialog', 'share fallback', 'offline reload']})
                 await context.close()
             await browser.close()
     finally:
         server.shutdown()
-        (OUT / 'results.json').write_text(json.dumps(reports, ensure_ascii=False, indent=2))
+        report_file = 'movie-results.json' if MOVIE_ONLY else ('preview-results.json' if PREVIEW_ONLY else 'results.json')
+        (OUT / report_file).write_text(json.dumps(reports, ensure_ascii=False, indent=2))
     print(json.dumps(reports, ensure_ascii=False, indent=2))
 
 if __name__ == '__main__':

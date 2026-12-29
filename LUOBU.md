@@ -1,6 +1,16 @@
-# 洛布辛苦啦 · V12.0
+# 洛布辛苦啦 · V13.0
 
-[打开星光爱心](https://hch135861.github.io/3d-heart-pwa/luobu.html) → 设置 → 星河永恒。可先改好下方的粒子文字和肖像，再返回顶部观看。预览和成片使用当前表单选项，无需先覆盖已保存的设置。
+[打开星光爱心](https://hch135861.github.io/3d-heart-pwa/luobu.html)，点首页「星河微电影」即可播放。首页读取已应用的主题、文字和肖像。想试不同的组合，打开「设置」，选好后返回顶部点「观看六幕」。不保存即可预览和生成影片。
+
+## V13.0 星河花开
+
+- **看六幕**　星系的旋臂渐变成多层花瓣，花瓣聚成纯粒子心。肖像散开的光点引出寄语，最后绽放心形烟花。五套星光主题会同步改变微电影配色，照片保留原色。
+- **选一帧**　播放时点章节名跳到这一幕的开头。暂停后点章节名跳到代表画面。拖动进度条可以精调，松手后保留原来的播放或暂停状态。点画面切换控件显示，键盘左右键切幕，焦点在进度条时左右键精调。
+- **安静看图**　开启静谧模式或系统减少动态效果时，入口变成「六幕留影」。可手动切幕和保存 PNG，不会自动播放动画或声音。切回普通动态也不会自行播放。
+- **保存影片**　「自动」优先逐帧生成，18 秒共 540 帧。生成速度取决于设备，进度指示与影片时长相互独立，配乐写入成片。浏览器不支持所需编码时使用实时录制，帧数取决于设备性能。也可手选「实时录制」边播边录。生成期间请保持页面在前台，切入后台或关闭会取消。完成后请先保存再关闭。
+- **预览与导出**　节能预览上限 30 FPS，智能和高清上限 60 FPS，高刷上限 120 FPS。实际帧率取决于设备和刷新率。成片优先 MP4，按设备能力使用 WebM，文件大小上限 32 MB。画幅和配乐选择仅对本次页面有效。
+
+逐帧导出使用 [Mediabunny 1.66.8](https://github.com/Vanilagy/mediabunny/tree/4a470008c6ec73c0ae614d7446e84374f78770ac)。浏览器模块与[许可证](vendor/mediabunny-1.66.8/LICENSE)取自[含源代码的原始发行包](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz)，按 MPL 2.0 分发。模块已随站点离线缓存，浏览和导出均无需第三方服务。
 
 ## V12.0 画幅与留影
 
@@ -141,8 +151,17 @@
 
 ## 测试与发布
 
-`node tests/check-luobu.mjs` 检查 V12.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
+`node tests/check-luobu.mjs` 检查 V13.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
 
-浏览器回归：先安装 `playwright==1.57.0`，执行 `python -m playwright install chromium`，再运行 `python tests/luobu-browser.py`。测试桌面与移动尺寸、低动态模式、动画、暂停、上下文丢失恢复、分享降级和离线重载；截图保存至 `test-results/`。仅检查手机尺寸的微电影预览可在当前测试进程设置环境变量 `LUOBU_PREVIEW_ONLY=1`。这些是 Chromium 模拟测试，不等同于 iPhone/Safari 真机验证。
+浏览器回归：先安装 `playwright==1.57.0`，执行 `python -m playwright install chromium`，再运行 `python tests/luobu-browser.py`。测试桌面与移动尺寸、低动态模式、动画、暂停、上下文丢失恢复、分享降级和离线重载；截图保存至 `test-results/`。可在当前测试进程中设置以下环境变量。浏览器模拟不等同于 iPhone Safari 真机验证。
+
+| 环境变量 | 测试范围 |
+| --- | --- |
+| `LUOBU_PREVIEW_ONLY=1` | 仅检查 Chromium 手机尺寸预览、章节、拖动、横竖屏和下载 |
+| `LUOBU_WEBKIT=1` | 运行同一套预览检查，需另有 Playwright WebKit |
+| `LUOBU_MOVIE_ONLY=1` | 仅测逐帧导出、音轨解码与实时录制取消 |
+| `LUOBU_WEBM_ONLY=1` | 配合成片测试，模拟不支持 AVC 的浏览器并验证 VP8 和 Opus |
+| `LUOBU_SAVE_PREVIEW=1` | 将测试成片留在本地的 `test-results/` |
+| `LUOBU_BENCHMARK=1` | 在手机预览中比较 V12 与 V13 的固定场景绘制耗时 |
 
 推送 `main` 后沿用已有 `Deploy GitHub Pages` 工作流发布；`Check Luobu Heart` 提供独立回归检查。保留历史版本化资源文件，避免已打开的旧页面缺少资源。
