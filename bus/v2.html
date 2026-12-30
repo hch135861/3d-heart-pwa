@@ -4,32 +4,73 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#09131c">
-<meta name="app-version" content="bus-2.2.2">
+<meta name="app-version" content="bus-2.3.0">
 <meta name="description" content="台州群辉到民辉公交到站预估、通勤建议与预约提醒。">
 <title>群辉 → 民辉 · 通勤助手</title>
 <link rel="manifest" href="./bus.webmanifest">
 <link rel="icon" href="./bus-icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./bus-icon-192.png">
-<link rel="stylesheet" href="./theme.v2.1.css">
+<style>:root{color-scheme:dark;--bg:#09131c;--panel:#101f2b;--border:#263846;--text:#edf5f8;--muted:#a1b6c4;--mint:#95eed0;--amber:#ffcf87;--rose:#ff9f9f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 0%,#15323a 0,transparent 45%),var(--bg);color:var(--text);min-height:100dvh}button,input,summary{font:inherit}button,a,summary{-webkit-tap-highlight-color:transparent}button{cursor:pointer;touch-action:manipulation;min-height:44px}button:disabled{opacity:.6;cursor:default}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:4px}button:active{transform:translateY(1px)}a{color:var(--mint)}
+.wrap{max-width:720px;margin:auto;padding:28px 18px calc(135px + env(safe-area-inset-bottom));padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}.eyebrow{font-size:12px;color:var(--muted);letter-spacing:.1em}.version{white-space:nowrap;color:#acd2ce;border:1px solid #365553;padding:5px 9px;border-radius:20px;font-size:11px}
+h1{font-size:32px;letter-spacing:-.03em;margin:22px 0 8px;overflow-wrap:anywhere}h1 span{color:#81b5b2;font-weight:400;margin:0 7px}.subtitle{color:var(--muted);font-size:14px;margin:0 0 18px}
+.commute{border:1px solid #3f6e61;border-radius:22px;padding:22px 20px;background:linear-gradient(135deg,#173b31,#10262d);margin:0 0 14px}.commute[data-plan=wait]{border-color:#4f6a87;background:linear-gradient(135deg,#173047,#10232d)}.commute[data-plan=next],.commute[data-plan=tight]{border-color:#7a6340;background:linear-gradient(135deg,#382e21,#14242b)}.commute[data-plan=unknown]{border-color:var(--border);background:var(--panel)}.commute h2{font-size:28px;line-height:1.25;margin:10px 0 8px;letter-spacing:-.025em}.commute p{margin:0;color:var(--muted);font-size:13px;line-height:1.7}.commute-target{display:grid;gap:3px;margin-top:15px;padding:12px 13px;border-radius:14px;background:#0c1b22aa;border:1px solid #315044}.commute-target strong{font-size:17px}.commute-target span{font-size:12px;color:var(--muted)}.commute-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.commute-meta span{font-size:11px;color:#bcd2d0;border:1px solid #365653;border-radius:999px;padding:5px 8px}
+.settings,.commute-settings{border-block:1px solid var(--border);padding:5px 0}.commute-settings{margin-bottom:3px}summary{cursor:pointer;padding:12px 2px;color:var(--muted);font-size:13px}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px 0}label{min-width:0;display:grid;gap:7px;font-size:12px;color:var(--muted)}input{width:100%;min-width:0;max-width:100%;padding:13px 10px;background:#0c1822;color:var(--text);border:1px solid #3c5261;border-radius:12px;font-size:16px}form button{grid-column:1/-1;color:var(--text);background:#223a48;border:1px solid #3c5261;border-radius:12px}
+.commute-form{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}.commute-form label{position:relative}.commute-form label span{position:absolute;right:9px;bottom:14px;color:#76909f;font-size:11px;pointer-events:none}.commute-form input{padding-right:40px}.commute-form button{grid-column:1/-1}.hint{font-size:11px;color:#7f98a8;line-height:1.6;margin:0 0 11px}
+.tabs{display:flex;border-radius:14px;background:#101e29;padding:4px;margin:20px 0 16px;gap:5px}.tabs button{flex:1;min-width:0;background:transparent;color:var(--muted);border:0;border-radius:10px;font-size:14px;font-weight:600}.tabs button[aria-pressed=true]{background:#29473f;color:#c8ffec}
+.hero{position:relative;border:1px solid #395b52;border-radius:22px;padding:23px 21px;background:linear-gradient(130deg,#163a30,#10242b);min-height:172px}.hero[data-state=uncertain],.hero[data-state=offline]{border-color:#716044;background:linear-gradient(130deg,#342d22,#14232b)}.hero[data-state=empty],.hero[data-state=loading]{border-color:var(--border);background:var(--panel)}.hero h2{font-size:30px;letter-spacing:-.02em;margin:12px 0;color:var(--mint);line-height:1.25}.hero[data-state=uncertain] h2,.hero[data-state=offline] h2{color:var(--amber)}.hero p{font-size:13px;line-height:1.7;color:var(--muted);margin:7px 0 0}.hero .winner-line{font-size:23px;font-weight:750;color:var(--text)}.hero .hero-eta{font-size:42px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.confidence{color:#a8c8bc!important;font-size:11px!important}
+.status{font-size:12px;line-height:1.8;color:var(--muted);padding:14px 2px;min-height:48px;overflow-wrap:anywhere}.status[data-tone=warn]{color:var(--amber)}
+.list-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:7px 0 10px}.list-title h2{font-size:15px;margin:0}.list-title span{font-size:12px;color:var(--muted)}
+.bus{padding:17px;border:1px solid var(--border);background:var(--panel);border-radius:17px;margin-bottom:10px;min-width:0}.bus[data-quality=unverified]{border-color:#554a38}.row-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}.line-name{font-size:22px;font-weight:760;overflow-wrap:anywhere;min-width:0}.eta{text-align:right;font-size:21px;font-weight:750;color:var(--mint);flex-shrink:0;font-variant-numeric:tabular-nums}.bus[data-quality=unverified] .eta{color:var(--amber);font-size:19px}.destination{font-size:13px;color:var(--muted);line-height:1.7;margin:8px 0 0;overflow-wrap:anywhere}.quality{font-size:12px;margin:10px 0 0;color:var(--amber);line-height:1.6}.bus[data-quality=valid] .quality{color:#9dbbad}.source{font-size:11px;color:#829dab;line-height:1.6;margin-top:8px}
+.empty{padding:27px 18px;border:1px dashed var(--border);border-radius:15px;text-align:center;font-size:14px;color:var(--muted);line-height:1.8}.diagnostics{border-top:1px solid var(--border);margin-top:22px}.diagnostics p{font-size:12px;line-height:1.8;color:var(--muted);overflow-wrap:anywhere}.diagnostics a{font-size:12px}
+footer{color:#8aa2b2;font-size:11px;line-height:1.9;text-align:center;padding:24px 8px}
+.dock{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:12px max(14px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:#0d1b26f5;border-top:1px solid #2d4352;backdrop-filter:blur(15px)}.dock>div{flex:1;min-width:0}.dock span{display:block;color:#bdcfda;font-size:12px}.dock small{display:block;color:#8fa7b7;font-size:10px;margin-top:4px}.dock button{border:1px solid #3a5161;border-radius:12px;padding:0 12px;background:#182c3a;color:var(--text);font-size:13px;font-weight:650;white-space:nowrap}.dock .primary{color:#0b2b23;background:var(--mint);border-color:var(--mint)}
+[hidden]{display:none!important}@media(min-width:750px){.dock{left:50%;transform:translateX(-50%);width:720px;border-radius:18px 18px 0 0}}@media(max-width:520px){.commute-form{grid-template-columns:1fr 1fr}.commute-form label:nth-child(3){grid-column:1/-1}.commute{padding:19px 17px}.commute h2{font-size:25px}}@media(max-width:350px){.wrap{padding-inline:12px}.hero{padding:18px 16px}.hero h2{font-size:25px}.hero .hero-eta{font-size:35px}.line-name{font-size:20px}.eta{font-size:18px}.version{font-size:10px}.dock{gap:5px;padding-inline:9px}.dock button{padding-inline:9px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+</style>
 <style>
 .appointment{margin:16px 0;border:1px solid #355063;border-radius:18px;padding:5px 15px;background:#0e1c27}.appointment[open]{padding-bottom:15px}.appointment-form{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.7fr);gap:10px;padding:10px 0}.appointment-form label{position:relative}.appointment-form label span{position:absolute;right:10px;bottom:13px;color:#8fa7b7;font-size:12px;pointer-events:none}.appointment-form input[type=number]{padding-right:44px}.appointment-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.appointment-actions button{border:1px solid #3a5161;border-radius:12px;background:#182c3a;color:#edf5f8;padding:0 11px;font-size:13px;font-weight:650}.appointment-actions .primary{background:#95eed0;border-color:#95eed0;color:#0b2b23}.appointment-actions .wide{grid-column:1/-1}.appointment-status{font-size:12px;line-height:1.7;color:#a1b6c4;margin:12px 0 0}.appointment-status[data-tone=warn]{color:#ffcf87}.appointment-status[data-tone=good]{color:#95eed0}.ring-note{font-size:11px;line-height:1.7;color:#829dab;margin:10px 0 0}.alarm-overlay{position:fixed;inset:0;z-index:30;background:#061017e8;display:grid;place-items:center;padding:24px;backdrop-filter:blur(12px)}.alarm-overlay[hidden]{display:none}.alarm-card{width:min(420px,100%);border:1px solid #4f756a;border-radius:24px;background:linear-gradient(145deg,#163a30,#101f2b);padding:25px;text-align:center;box-shadow:0 24px 90px #000b}.alarm-card h2{font-size:32px;margin:12px 0;color:#95eed0}.alarm-card p{color:#b5c8d2;line-height:1.7}.alarm-card button{width:100%;border:0;border-radius:14px;background:#95eed0;color:#09291f;font-weight:800;font-size:16px}.alarm-badge{display:inline-block;border:1px solid #42685c;border-radius:999px;padding:5px 9px;color:#b8dfd2;font-size:11px}.local-pill{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:5px 9px;border-radius:999px;background:#152b31;color:#9fc6c8;font-size:11px}.local-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:#95eed0}@media(max-width:430px){.appointment-form{grid-template-columns:1fr}.appointment-actions{grid-template-columns:1fr}.appointment-actions .wide{grid-column:auto}}
 </style>
-</head>
+<style>
+.wrap{padding-top:max(18px,env(safe-area-inset-top))}
+header .eyebrow{display:flex;align-items:center;gap:5px}
+header .eyebrow:before{content:'';width:8px;height:8px;background:var(--mint);border-radius:50%;box-shadow:0 0 0 4px #95eed018;margin:0 6px}
+h1{margin:14px 0;font-size:clamp(28px,8vw,38px)}
+nav{display:flex;gap:8px;margin-bottom:14px}
+nav button{background:#142734;color:#c9e1ee;font-size:14px;border:1px solid #304655;border-radius:14px;flex:1;padding:0 3px}
+#quick{color:var(--mint);flex:1.35}
+.commute,.hero{padding:16px 18px;min-height:0;overflow-wrap:anywhere}
+.commute h2,.hero h2{font-size:23px;margin:7px 0}
+.tabs{margin:12px 0}.hero .hero-eta{font-size:34px}
+.hero .winner-line{font-size:19px;margin-top:4px}
+details{scroll-margin:14px}summary{min-height:46px;font-size:14px}
+.appointment,.commute-settings,.settings{margin:8px 0;border-radius:15px;border:1px solid var(--border);padding:2px 14px;background:var(--panel)}
+details[open]{padding-bottom:14px;border-color:#518879}
+input,label{min-width:0;max-width:100%}input{font-size:16px!important}
+.appointment-actions{grid-template-columns:1fr 1fr}
+#feedback:empty{display:none}.ring-note,footer,.dock small{font-size:12px}
+@media(max-width:480px){#query-form{display:grid;grid-template-columns:1fr} .dock small{font-size:11px}}
+</style></head>
 <body>
 <main class="wrap">
-<header><div class="eyebrow">台州 · 公交通勤助手</div><span class="version">v2.2.2 一键日历</span></header>
+<header><div class="eyebrow"><span id="town">台州</span> · 公交通勤助手</div><span class="version">v2.3.0</span></header>
 <h1 id="heading">群辉 <span>→</span> 民辉</h1>
-<p class="subtitle">先判断数据是否可信，再告诉你现在要不要出门。</p>
+<nav><button data-panel="settings">换站</button><button data-panel="appointment" id="quick">预约提醒</button><button data-panel="commute-settings">通勤设置</button></nav>
 
 <section id="commute" class="commute" data-plan="unknown">
   <div class="eyebrow">通勤建议</div><h2>正在计算</h2><p>等待可信的到站预估。</p>
 </section>
 
-<details class="appointment" open>
+<div class="tabs" aria-label="车辆筛选"><button id="minhui" aria-pressed="true">民辉方向</button><button id="all" aria-pressed="false">全部方向</button></div>
+<section id="winner" class="hero" data-state="loading"><div class="eyebrow">到站预估</div><h2>正在查询</h2><p>没有有效时间时，不推荐“最快一班”。</p></section>
+<div id="status" class="status" role="status" aria-live="polite">准备连接数据源…</div>
+<details class="appointment">
 <summary>预约提醒与铃声</summary>
 <div class="appointment-form">
-  <label>预约出发时间<input id="appointment-time" type="datetime-local"></label>
-  <label>提前提醒<input id="appointment-lead" type="number" min="0" max="60" step="1" inputmode="numeric" value="5"><span>分钟</span></label>
+  <label>出发时间（设备当地时间）<input id="appointment-time" type="datetime-local"></label>
+  <label>提前提醒<input id="appointment-lead" required type="number" min="0" max="60" step="1" inputmode="numeric" value="5"><span>分钟</span></label>
 </div>
 <div class="appointment-actions">
   <button id="sound-enable" type="button">启用铃声并试播</button>
@@ -37,13 +78,13 @@
   <button id="appointment-clear" type="button">取消预约</button>
   <button id="appointment-save" type="button" class="primary">保存预约</button>
 </div>
-<p id="sound-status" class="appointment-status">声音状态：尚未试播。</p>
+<p id="feedback" class="appointment-status" role="status"></p><p id="sound-status" class="appointment-status">声音状态：尚未试播。</p>
 <p id="appointment-status" class="appointment-status">还没有预约。</p>
-<p class="ring-note">“一键加入日历”会直接读取上面的当前时间并打开 iPhone 日历导入，不必先点“保存预约”。iOS 出于隐私保护仍会要求你最后确认一次“添加”。铃声试播若无声，请调高媒体音量并检查静音/专注模式。</p>
+<p class="ring-note">直接用所选时间生成日历事件，请在系统日历中确认添加。取消网页预约不会删除日历事件。</p>
 <div class="local-pill">页面外壳可本地打开；实时公交仍需联网</div>
 </details>
 
-<details class="commute-settings" open>
+<details class="commute-settings">
 <summary>通勤设置</summary>
 <form id="commute-form" class="commute-form">
 <label>走到站点<input id="walk" type="number" min="0" max="30" step="1" inputmode="numeric" value="4"><span>分钟</span></label>
@@ -58,16 +99,13 @@
 <form id="query-form"><label>城市<input id="city" value="台州" required maxlength="20" autocomplete="off"></label><label>上车站<input id="site" value="群辉" required maxlength="40" autocomplete="off"></label><button type="submit">查询该站</button></form>
 </details>
 
-<div class="tabs" aria-label="车辆筛选"><button id="minhui" aria-pressed="true">民辉方向</button><button id="all" aria-pressed="false">全部方向</button></div>
-<section id="winner" class="hero" data-state="loading"><div class="eyebrow">到站预估</div><h2>正在查询</h2><p>没有有效时间时，不推荐“最快一班”。</p></section>
-<div id="status" class="status" role="status" aria-live="polite">准备连接数据源…</div>
 <div class="list-title"><h2>车辆记录</h2><span id="count">—</span></div>
 <section id="list" aria-label="到站记录"></section>
 
 <details class="diagnostics"><summary>数据与连接状态</summary><div id="diagnostics"></div>
 <p>“可信度”只表示接口字段的完整性和相互一致性，不代表运营方保证。获取时间也不等于车辆定位更新时间。该接口没有提供完整途经站表；“民辉方向”仅匹配终点为民辉、民辉站或公交民辉站的记录。</p>
 <a href="https://www.code410.com/api/231" target="_blank" rel="noopener noreferrer">查看数据源说明</a></details>
-<footer>异常记录不参与推荐 · 旧数据不会倒数到零<br>预约铃声仅在页面仍可运行时保证播放；系统日历负责锁屏/关闭页面后的可靠提醒。<br>请核对站牌终点方向，以运营方现场信息为准。</footer>
+<footer>异常记录不参与推荐 · 旧数据不会倒数到零<br>锁屏或关闭页面后，网页提醒可能失效。请提前确认日历通知已开启。<br>请核对站牌终点方向，以运营方现场信息为准。</footer>
 </main>
 
 <div class="dock"><div><span id="age">尚未获取数据</span><small id="next">自动刷新已开启</small></div><button id="pause" aria-pressed="false">暂停</button><button id="refresh" class="primary">立即刷新</button></div>
@@ -75,8 +113,927 @@
   <div class="alarm-card"><span class="alarm-badge">预约提醒</span><h2 id="alarm-title">该准备出发了</h2><p id="alarm-text">群辉 → 民辉</p><button id="alarm-stop" type="button">停止铃声</button></div>
 </div>
 <noscript><p>请启用 JavaScript 后查询；这里不会使用静态样例冒充实时车辆。</p></noscript>
-<script src="./sound.v2.2.1.js"></script>
-<script src="./calendar.v2.2.2.js"></script>
-<script type="module" src="./app.v2.2.mjs"></script>
-</body>
-</html>
+<script>(() => {
+  'use strict';
+  const VERSION = '2.2.1';
+  const $ = id => document.getElementById(id);
+  const audio = new Audio();
+  audio.preload = 'auto';
+  audio.volume = 1;
+  audio.muted = false;
+  audio.playsInline = true;
+  audio.setAttribute('playsinline', '');
+  audio.setAttribute('webkit-playsinline', '');
+
+  let wavUrl = '';
+  let unlocked = false;
+  let repeatTimer = null;
+  let stopTimer = null;
+  let alarmRunning = false;
+
+  function setStatus(text, tone = 'normal') {
+    const el = $('sound-status');
+    if (!el) return;
+    el.textContent = text;
+    el.dataset.tone = tone;
+  }
+
+  function makeWavUrl() {
+    if (wavUrl) return wavUrl;
+    const sampleRate = 11025;
+    const duration = 1.35;
+    const length = Math.floor(sampleRate * duration);
+    const dataSize = length * 2;
+    const buffer = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(buffer);
+    const text = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+    text(0, 'RIFF'); view.setUint32(4, 36 + dataSize, true); text(8, 'WAVE'); text(12, 'fmt ');
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, dataSize, true);
+    const notes = [[0.04, 0.29, 784], [0.45, 0.72, 988], [0.88, 1.27, 1175]];
+    for (let i = 0; i < length; i++) {
+      const t = i / sampleRate;
+      let value = 0;
+      for (const [start, end, freq] of notes) {
+        if (t < start || t > end) continue;
+        const x = (t - start) / (end - start);
+        const envelope = Math.max(0, Math.min(1, x / 0.12, (1 - x) / 0.18));
+        value += envelope * (0.56 * Math.sin(2 * Math.PI * freq * t) + 0.16 * Math.sin(4 * Math.PI * freq * t));
+      }
+      value = Math.max(-0.92, Math.min(0.92, value));
+      view.setInt16(44 + i * 2, Math.round(value * 32767), true);
+    }
+    wavUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+    audio.src = wavUrl;
+    return wavUrl;
+  }
+
+  function mediaError(error) {
+    const name = error?.name || '';
+    if (name === 'NotAllowedError') return '浏览器阻止了播放。请直接再点一次“启用铃声并试播”。';
+    if (name === 'NotSupportedError') return '当前浏览器无法播放页面生成的 WAV 提示音。';
+    return `播放失败${error?.message ? `：${error.message}` : ''}`;
+  }
+
+  async function playOnce({ test = false } = {}) {
+    makeWavUrl();
+    try {
+      audio.pause();
+      try { audio.currentTime = 0; } catch {}
+      audio.muted = false;
+      audio.volume = 1;
+      const promise = audio.play();
+      if (promise && typeof promise.then === 'function') await promise;
+      unlocked = true;
+      document.body.dataset.mediaSound = 'ready';
+      if (test) setStatus('✓ 浏览器已开始播放三声测试音。如果仍听不到，请调高“媒体音量”后再试。', 'good');
+      return true;
+    } catch (error) {
+      unlocked = false;
+      document.body.dataset.mediaSound = 'blocked';
+      setStatus(mediaError(error), 'warn');
+      throw error;
+    }
+  }
+
+  function stopMediaAlarm() {
+    alarmRunning = false;
+    clearInterval(repeatTimer); clearTimeout(stopTimer);
+    repeatTimer = null; stopTimer = null;
+    audio.pause();
+    try { audio.currentTime = 0; } catch {}
+  }
+
+  function startMediaAlarm() {
+    if (!unlocked || document.hidden || alarmRunning) return;
+    alarmRunning = true;
+    playOnce().catch(() => {});
+    repeatTimer = setInterval(() => { if (!document.hidden) playOnce().catch(() => {}); }, 1900);
+    stopTimer = setTimeout(stopMediaAlarm, 30000);
+  }
+
+  function watchOverlay() {
+    const overlay = $('alarm-overlay');
+    if (!overlay) return;
+    const sync = () => overlay.hidden ? stopMediaAlarm() : startMediaAlarm();
+    new MutationObserver(sync).observe(overlay, { attributes: true, attributeFilter: ['hidden'] });
+    sync();
+  }
+
+  async function unlockAndTest(event) {
+    if (event) event.stopImmediatePropagation();
+    setStatus('正在启动媒体播放…', 'normal');
+    try { await playOnce({ test: true }); }
+    catch {}
+  }
+
+  $('sound-enable')?.addEventListener('click', unlockAndTest, true);
+  $('alarm-stop')?.addEventListener('click', stopMediaAlarm, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopMediaAlarm(); });
+  window.addEventListener('pagehide', stopMediaAlarm);
+  window.addEventListener('beforeunload', () => { if (wavUrl) URL.revokeObjectURL(wavUrl); });
+
+  try {
+    const proto = window.ServiceWorkerRegistration?.prototype;
+    const original = proto?.showNotification;
+    if (proto && typeof original === 'function' && !original.__busSoundWrapped) {
+      const wrapped = function(title, options = {}) {
+        if (!document.hidden && unlocked && options?.tag === 'bus-arrival') playOnce().catch(() => {});
+        return original.call(this, title, options);
+      };
+      Object.defineProperty(wrapped, '__busSoundWrapped', { value: true });
+      proto.showNotification = wrapped;
+    }
+  } catch {}
+
+  window.BusMediaSound = { version: VERSION, playOnce, stop: stopMediaAlarm, get unlocked() { return unlocked; } };
+  setStatus('声音状态：尚未试播。请先点“启用铃声并试播”。', 'normal');
+  watchOverlay();
+})();
+
+</script>
+<script type="module">/** Code410 boundary adapter. Invalid or contradictory data never becomes a zero ETA. */
+export const VERSION = '2.1.0';
+export const FRESH_MS = 45000;
+const MAX_SECONDS = 21600;
+const OFFSET = 8 * 3600000;
+const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const text = v => ['string', 'number'].includes(typeof v) ? String(v).normalize('NFKC').trim() : '';
+const bare = v => text(v).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').trim();
+const empty = v => v == null || (typeof v === 'string' && (text(v) === '' || /^(?:--?|暂无|未知|null|undefined)$/i.test(text(v))));
+export const cleanLabel = (v, fallback = '') => bare(v).slice(0, 100) || fallback;
+
+export function parseStops(value) {
+  const s = bare(value), m = s.match(/^(?:剩余|剩|还有)?\s*(\d{1,3})\s*(?:站)?$/);
+  return m && Number(m[1]) <= 200 ? Number(m[1]) : null;
+}
+
+export function parseDuration(value) {
+  if (empty(value)) return { kind: 'missing', seconds: null };
+  const s = bare(value).replace(/^(?:预计还需|预计|大约|约)\s*/, '').replace(/\s+/g, '');
+  if (/^(?:即将到站|即将进站|进站中|已到站|到站)$/.test(s)) return { kind: 'valid', seconds: 0, label: '即将到站' };
+  let m = s.match(/^(\d+(?:\.\d+)?)(?:-|~|至|–)(\d+(?:\.\d+)?)(分钟|分|秒)$/);
+  if (m) {
+    const lo = Number(m[1]), hi = Number(m[2]), unit = m[3] === '秒' ? 1 : 60;
+    return lo <= hi && hi * unit <= MAX_SECONDS
+      ? { kind: 'valid', seconds: hi * unit, label: `${lo}–${hi}${unit === 60 ? '分钟' : '秒'}` }
+      : { kind: 'invalid', seconds: null };
+  }
+  m = s.match(/^(?:(\d+(?:\.\d+)?)小时)?(?:(\d+(?:\.\d+)?)(?:分钟|分))?(?:(\d+(?:\.\d+)?)秒)?$/);
+  if (!m || !m.slice(1).some(v => v !== undefined)) return { kind: 'invalid', seconds: null };
+  const seconds = Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0);
+  return seconds <= MAX_SECONDS ? { kind: 'valid', seconds } : { kind: 'invalid', seconds: null };
+}
+
+export function parseArrival(value, now = Date.now()) {
+  if (empty(value)) return { kind: 'missing', ms: null };
+  const s = text(value);
+  let ms = NaN;
+  if (/^\d{10}$/.test(s)) ms = Number(s) * 1000;
+  else if (/^\d{13}$/.test(s)) ms = Number(s);
+  else {
+    const m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(Z|[+-]\d{2}:?\d{2})?$/i);
+    if (m) {
+      const [, y, mo, d, h, mi, se = '0', fraction = '0', zone] = m;
+      const parts = [y, mo, d, h, mi, se].map(Number);
+      const raw = Date.UTC(parts[0], parts[1] - 1, parts[2], parts[3], parts[4], parts[5], Number(fraction.padEnd(3, '0')));
+      const check = new Date(raw);
+      if (parts[0] < 2000 || check.getUTCFullYear() !== parts[0] || check.getUTCMonth() + 1 !== parts[1] ||
+          check.getUTCDate() !== parts[2] || parts[3] > 23 || parts[4] > 59 || parts[5] > 59) return { kind: 'invalid', ms: null };
+      let offset = OFFSET;
+      if (zone && zone.toUpperCase() === 'Z') offset = 0;
+      else if (zone) {
+        const digits = zone.slice(1).replace(':', ''), hours = Number(digits.slice(0, 2)), minutes = Number(digits.slice(2));
+        if (hours > 14 || minutes > 59 || (hours === 14 && minutes !== 0)) return { kind: 'invalid', ms: null };
+        offset = (zone[0] === '-' ? -1 : 1) * (hours * 60 + minutes) * 60000;
+      }
+      ms = raw - offset;
+    }
+  }
+  if (!Number.isFinite(ms) || ms < now - 120000 || ms > now + MAX_SECONDS * 1000) return { kind: 'invalid', ms: null };
+  return { kind: 'valid', ms };
+}
+
+function dataQuality({ stationVerified, stops, duration, arrival, issues }) {
+  if (issues.length) return { score: 0, label: '低', note: '存在异常字段' };
+  let score = stationVerified ? 2 : 0;
+  if (stops !== null) score += 1;
+  if (duration.kind === 'valid') score += 1;
+  if (arrival.kind === 'valid') score += 1;
+  const label = score >= 5 ? '高' : score >= 3 ? '中' : '低';
+  const note = label === '高' ? '站点、站数与两类时间相互一致'
+    : label === '中' ? '核心时间可用，但部分辅助字段缺失'
+    : '可用字段较少';
+  return { score, label, note };
+}
+
+export function normalizeRow(raw, { now, side, sourceKey, stationVerified }) {
+  const duration = parseDuration(raw.estimated_time);
+  const arrival = parseArrival(raw.expected_arrival, now);
+  const stops = parseStops(raw.remaining_stations);
+  const issues = [];
+  if (arrival.kind === 'invalid') issues.push('源接口到站日期无效或过期');
+  if (duration.kind === 'invalid') issues.push('等待时间格式或单位不明确');
+  let seconds = duration.kind === 'valid' ? duration.seconds
+    : arrival.kind === 'valid' ? Math.max(0, (arrival.ms - now) / 1000) : null;
+  if (seconds === 0 && (stops === null || stops > 1)) issues.push('零分钟缺少临近站点依据');
+  if (duration.kind === 'valid' && arrival.kind === 'valid' &&
+      Math.abs(duration.seconds - (arrival.ms - now) / 1000) > Math.max(180, duration.seconds * 0.35)) {
+    issues.push('等待时长与到站时刻相互矛盾');
+  }
+  if (seconds === null) issues.push('接口未提供可用到站时间');
+  if (!stationVerified) issues.push('返回站点与上车站未精确匹配');
+
+  const line = cleanLabel(raw.line, '未标明线路');
+  const destination = cleanLabel(raw.destination, '未标明终点');
+  if (!cleanLabel(raw.line)) issues.push('接口未标明线路');
+  if (!cleanLabel(raw.destination)) issues.push('接口未标明终点');
+  if (issues.length) seconds = null;
+
+  const terminal = destination.replace(/^开往\s*/, '').replace(/\s+/g, '').replace(/[（(]终点站?[）)]$/, '');
+  const toMinhui = ['民辉', '民辉站', '公交民辉站'].includes(terminal);
+  const eta = seconds === null ? '时间待确认' : seconds === 0 ? '不足1分钟'
+    : duration.label || (seconds < 60 ? `约${Math.ceil(seconds)}秒` : `约${Math.ceil(seconds / 60)}分钟`);
+  const vehicleId = cleanLabel(raw.licence_plate || raw.license_plate || raw.vehicle_id || raw.bus_id);
+  const quality = dataQuality({ stationVerified, stops, duration, arrival, issues });
+  const timeSource = duration.kind === 'valid' && arrival.kind === 'valid' ? '等待时长+到站时刻'
+    : duration.kind === 'valid' ? '等待时长' : arrival.kind === 'valid' ? '到站时刻' : '无有效时间';
+
+  return {
+    line, destination, stops, seconds, eta, toMinhui, issues, quality, timeSource, vehicleId,
+    arrivalMs: issues.length ? null : arrival.ms, side, sourceKey, receivedAt: now, stationVerified,
+    key: JSON.stringify([side, sourceKey, line, destination, vehicleId, text(raw.estimated_time), text(raw.expected_arrival), stops])
+  };
+}
+
+export function decodeResponse(json, query, side, now = Date.now()) {
+  if (!object(json) || Number(json.code) !== 200) throw new Error(cleanLabel(json?.msg, '接口返回异常'));
+  const rows = [], notices = [], data = json.data;
+  if (typeof data === 'string') return { rows, notices: [cleanLabel(data, '接口没有返回车辆记录')] };
+  if (!object(data) && !Array.isArray(data)) throw new Error('接口数据结构不符合文档');
+  const groups = Array.isArray(data) ? [['未标明站点', data]] : Object.entries(data);
+  for (const [key, values] of groups) {
+    if (typeof values === 'string') { notices.push(cleanLabel(values)); continue; }
+    if (!Array.isArray(values)) { notices.push('已忽略无法识别的数据分组'); continue; }
+    const city = query.city.replace(/市$/, '');
+    const stationVerified = key === `${city}-${query.site}` || key === `${city}市-${query.site}`;
+    for (const value of values) {
+      if (!object(value)) { notices.push('已忽略格式异常的记录'); continue; }
+      rows.push(normalizeRow(value, { now, side, sourceKey: key, stationVerified }));
+    }
+  }
+  return { rows: [...new Map(rows.map(row => [row.key, row])).values()], notices: [...new Set(notices)] };
+}
+
+export function buildView(sides, { now = Date.now(), onlyMinhui = true, online = true } = {}) {
+  const rows = sides.flatMap(s => (s.rows || []).map(row => {
+    const age = now - row.receivedAt;
+    const stale = !online || s.status !== 'ok' || age < -1000 || age >= FRESH_MS;
+    return { ...row, stale, eligible: !stale && row.seconds !== null && row.stationVerified };
+  }));
+  const shown = rows.filter(r => !onlyMinhui || r.toMinhui).sort((a, b) =>
+    Number(b.eligible) - Number(a.eligible) || (a.seconds ?? Infinity) - (b.seconds ?? Infinity) ||
+    (a.stops ?? Infinity) - (b.stops ?? Infinity) || a.line.localeCompare(b.line, 'zh-CN'));
+  const candidates = shown.filter(r => r.eligible);
+  const complete = online && sides.length === 2 && sides.every(s =>
+    s.status === 'ok' && Number.isFinite(s.receivedAt) && now >= s.receivedAt - 1000 && now - s.receivedAt < FRESH_MS);
+  return { shown, candidates, best: candidates[0] || null, complete,
+    total: rows.length, uncertain: shown.filter(r => !r.eligible).length };
+}
+
+export function buildCommutePlan(view, walkMinutes = 4, bufferMinutes = 1) {
+  const walk = Math.max(0, Math.min(30, Number(walkMinutes) || 0));
+  const buffer = Math.max(0, Math.min(10, Number(bufferMinutes) || 0));
+  const candidates = view.candidates.filter(r => r.toMinhui).sort((a, b) => a.seconds - b.seconds);
+  if (!candidates.length) return { kind: 'unknown', title: '暂时无法判断何时出门', detail: '没有可信的民辉方向到站预估。', target: null, first: null };
+  const first = candidates[0];
+  const need = (walk + buffer) * 60;
+  const catchable = candidates.find(r => r.seconds >= need) || null;
+
+  if (first.seconds < need) {
+    if (catchable) return {
+      kind: 'next', title: `别追 ${first.line}，准备等 ${catchable.line}`,
+      detail: `按步行 ${walk} 分钟 + ${buffer} 分钟余量，首班可能赶不上；现在出门更适合等下一班。`,
+      target: catchable, first
+    };
+    return {
+      kind: 'tight', title: `${first.line} 可能赶不上`,
+      detail: `按步行 ${walk} 分钟 + ${buffer} 分钟余量，目前没有更晚且可信的班次可比较。`,
+      target: null, first
+    };
+  }
+
+  const spare = first.seconds - need;
+  if (spare <= 90) return {
+    kind: 'go', title: `现在出门 · 等 ${first.line}`,
+    detail: `按步行 ${walk} 分钟 + ${buffer} 分钟余量，时间比较合适。`,
+    target: first, first
+  };
+
+  const waitMinutes = Math.max(1, Math.floor(spare / 60));
+  return {
+    kind: 'wait', title: `可以再等约 ${waitMinutes} 分钟`,
+    detail: `按当前预估，之后出门仍可留出步行 ${walk} 分钟 + ${buffer} 分钟余量；刷新后再确认。`,
+    target: first, first, waitMinutes
+  };
+}
+
+export function chinaTime(ms) {
+  if (!Number.isFinite(ms)) return '—';
+  return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(ms);
+}
+
+const APP_VERSION = '2.3.0';
+const API = 'https://api.code410.com/api/traffic/bus';
+const PREFS_KEY = 'bus-commute-prefs-v2';
+const LEGACY_PREFS_KEY = 'bus-commute-prefs-v1';
+const FIRED_KEY = 'bus-appointment-last-fired-v1';
+const $ = id => document.getElementById(id);
+const node = (tag, cls, value) => { const n = document.createElement(tag); if (cls) n.className = cls; if (value !== undefined) n.textContent = value; return n; };
+const clampInt = (v, lo, hi, fallback) => { const n = Number.parseInt(v, 10); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback; };
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY) || localStorage.getItem(LEGACY_PREFS_KEY) || '{}';
+    const saved = JSON.parse(raw);
+    return {
+      savedQuery:saved.query, booked:saved.booked,
+      walkMinutes: clampInt(saved.walkMinutes, 0, 30, 4),
+      bufferMinutes: clampInt(saved.bufferMinutes, 0, 10, 1),
+      alertMinutes: clampInt(saved.alertMinutes, 1, 30, 6),
+      notifyEnabled: Boolean(saved.notifyEnabled),
+      appointmentAt: saved.appointmentAt != null && Number(saved.appointmentAt)>0 ? Number(saved.appointmentAt) : null,
+      appointmentLead: clampInt(saved.appointmentLead, 0, 60, 5)
+    };
+  } catch {
+    return { walkMinutes: 4, bufferMinutes: 1, alertMinutes: 6, notifyEnabled: false, appointmentAt: null, appointmentLead: 5 };
+  }
+}
+function savePrefs() {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({
+      query:state.query, booked:state.booked, walkMinutes: state.walkMinutes,
+      bufferMinutes: state.bufferMinutes,
+      alertMinutes: state.alertMinutes,
+      notifyEnabled: state.notifyEnabled,
+      appointmentAt: state.appointmentAt,
+      appointmentLead: state.appointmentLead
+    }));
+  } catch {}
+}
+function readLastFired() {
+  try { return Number(localStorage.getItem(FIRED_KEY) || 0); } catch { return 0; }
+}
+function markFired(value) {
+  try { localStorage.setItem(FIRED_KEY, String(value || 0)); } catch {}
+}
+
+const prefs = loadPrefs();
+const state = {
+  query: prefs.savedQuery || {city:'台州',site:'群辉'}, booked:prefs.booked || '群辉', sides: [], busy: false, paused: false, onlyMinhui: true,
+  online: navigator.onLine, generation: 0, controllers: [], timer: null, nextAt: 0,
+  walkMinutes: prefs.walkMinutes, bufferMinutes: prefs.bufferMinutes, alertMinutes: prefs.alertMinutes,
+  notifyEnabled: prefs.notifyEnabled, notified: new Set(), previousVehicles: new Map(), trends: new Map(),
+  appointmentAt: prefs.appointmentAt, appointmentLead: prefs.appointmentLead, appointmentFiredAt: readLastFired(),
+  soundArmed: false, alarmActive: false, alarmInterval: null, alarmStopTimer: null,
+  appointmentCalendarExported: false
+};
+const freshSides = () => ['A', 'B'].map(side => ({ side, status: 'idle', rows: [], notices: [], receivedAt: null, error: '' }));
+state.sides = freshSides();
+
+let audioContext = null;
+function ageLabel(at) {
+  if (!Number.isFinite(at)) return '尚未获取';
+  const seconds = Math.max(0, Math.floor((Date.now() - at) / 1000));
+  return seconds < 60 ? `${seconds}秒前获取` : `${Math.floor(seconds / 60)}分钟前获取`;
+}
+function notificationSupport() {
+  return 'Notification' in window && 'serviceWorker' in navigator;
+}
+function notificationStateText() {
+  if (!notificationSupport()) return '到站提醒不可用';
+  if (Notification.permission === 'denied') return '到站提醒已被关闭';
+  return state.notifyEnabled && Notification.permission === 'granted' ? '到站提醒：开' : '开启到站提醒';
+}
+function formatDateTimeLocal(ms) {
+  if (!Number.isFinite(ms)) return '';
+  const d = new Date(ms);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function appointmentLabel(ms) {
+  if (!Number.isFinite(ms)) return '未预约';
+  const d = new Date(ms);
+  return new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+}
+function durationLabel(ms) {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  if (sec < 60) return `${sec}秒`;
+  const min = Math.ceil(sec / 60);
+  if (min < 60) return `${min}分钟`;
+  const h = Math.floor(min / 60), m = min % 60;
+  return m ? `${h}小时${m}分钟` : `${h}小时`;
+}
+function localAppointmentStatus() {
+  if (!Number.isFinite(state.appointmentAt)) return { tone: 'normal', text: '还没有预约。' };
+  const now = Date.now();
+  const due = state.appointmentAt - state.appointmentLead * 60000;
+  if (state.appointmentFiredAt === state.appointmentAt) {
+    return { tone: 'good', text: `已触发：${appointmentLabel(state.appointmentAt)} 的预约提醒。${state.appointmentCalendarExported ? ' 已导出系统日历。' : ''}` };
+  }
+  if (now > state.appointmentAt + 120000) {
+    return { tone: 'warn', text: `预约 ${appointmentLabel(state.appointmentAt)} 已经过期。页面关闭时本地计时无法保证触发，建议同时加入 iPhone 日历。` };
+  }
+  if (now >= due) {
+    return { tone: 'good', text: `预约提醒已到时间：${appointmentLabel(state.appointmentAt)}。${window.BusMediaSound?.unlocked ? '铃声已就绪。' : '本次打开尚未启用本地铃声。'}` };
+  }
+  return { tone: 'normal', text: `已预约 ${state.booked} → 民辉 · ${appointmentLabel(state.appointmentAt)}，提前 ${state.appointmentLead} 分钟提醒；距离提醒还有 ${durationLabel(due - now)}。${window.BusMediaSound?.unlocked ? ' 本次打开铃声已启用。' : ' 如需页面内响铃，请点一次“启用铃声并试播”。'}` };
+}
+function renderAppointment() {
+  const status = localAppointmentStatus();
+  $('appointment-status').dataset.tone = status.tone;
+  $('appointment-status').textContent = status.text;
+  $('sound-enable').textContent = window.BusMediaSound?.unlocked ? '铃声已启用 · 再次试播' : '启用铃声并试播';
+  $('quick').textContent = state.appointmentAt>Date.now() ? '预约 '+formatDateTimeLocal(state.appointmentAt).slice(-5) : '预约提醒';
+  $('appointment-clear').disabled = !Number.isFinite(state.appointmentAt);
+}
+
+function rowTrend(row) {
+  if (!row.vehicleId || row.seconds === null) return '';
+  return state.trends.get(row.vehicleId) || '';
+}
+function snapshotVehicles() {
+  const map = new Map();
+  for (const side of state.sides) {
+    if (side.status !== 'ok') continue;
+    for (const row of side.rows || []) if (row.vehicleId && row.seconds !== null) {
+      map.set(row.vehicleId, { seconds: row.seconds, receivedAt: row.receivedAt, line: row.line });
+    }
+  }
+  return map;
+}
+function calculateTrends(previous) {
+  const trends = new Map();
+  const now = Date.now();
+  for (const side of state.sides) {
+    if (side.status !== 'ok') continue;
+    for (const row of side.rows || []) {
+      if (!row.vehicleId || row.seconds === null) continue;
+      const old = previous.get(row.vehicleId);
+      if (!old || now - old.receivedAt > 120000) continue;
+      const diff = row.seconds - old.seconds;
+      if (Math.abs(diff) < 45) trends.set(row.vehicleId, '预估基本稳定');
+      else if (diff < 0) trends.set(row.vehicleId, `比上次提前约 ${Math.max(1, Math.round(Math.abs(diff) / 60))} 分钟`);
+      else trends.set(row.vehicleId, `比上次延后约 ${Math.max(1, Math.round(diff / 60))} 分钟`);
+    }
+  }
+  state.trends = trends;
+}
+function confidenceText(row) { return `可信度 ${row.quality.label} · ${row.quality.note}`; }
+function formatArrival(row) { return row.arrivalMs !== null ? ` · 预计 ${chinaTime(row.arrivalMs).slice(0, 5)}` : ''; }
+
+function renderCommute(targetView) {
+  const plan = buildCommutePlan(targetView, state.walkMinutes, state.bufferMinutes);
+  const box = $('commute'); box.replaceChildren();
+  box.dataset.plan = plan.kind;
+  box.append(node('div', 'eyebrow', '民辉方向 · 出门建议'), node('h2', '', plan.title), node('p', '', plan.detail));
+  if (plan.target) {
+    const target = node('div', 'commute-target');
+    target.append(node('strong', '', `${plan.target.line} · ${plan.target.eta}`),
+      node('span', '', `开往 ${plan.target.destination}${plan.target.stops === null ? '' : ` · 还有 ${plan.target.stops} 站`}`));
+    box.append(target);
+  }
+  const meta = node('div', 'commute-meta');
+  meta.append(node('span', '', `步行 ${state.walkMinutes} 分钟`), node('span', '', `余量 ${state.bufferMinutes} 分钟`));
+  box.append(meta);
+}
+
+function render() {
+  const listView = buildView(state.sides, { onlyMinhui: state.onlyMinhui, online: state.online });
+  const targetView = buildView(state.sides, { onlyMinhui: true, online: state.online });
+  renderCommute(targetView);
+  renderAppointment();
+
+  const hero = $('winner'); hero.replaceChildren();
+  hero.append(node('div', 'eyebrow', state.onlyMinhui ? '民辉方向 · 到上车站的预估' : '全部方向 · 到上车站的预估'));
+  if (listView.best) {
+    const best = listView.best; hero.dataset.state = 'valid';
+    hero.append(node('h2', 'hero-eta', best.eta), node('div', 'winner-line', best.line),
+      node('p', '', `开往 ${best.destination} · ${best.stops === null ? '站数未提供' : `还有 ${best.stops} 站`}`),
+      node('p', 'confidence', `${confidenceText(best)}${rowTrend(best) ? ` · ${rowTrend(best)}` : ''}`),
+      node('p', '', listView.complete ? '当前有效预估中最早到站；不是到达目的地的用时。' : '仅比较已成功获取的方向，结果可能不完整。'));
+  } else {
+    const uncertain = listView.shown.length > 0;
+    hero.dataset.state = !state.online ? 'offline' : uncertain ? 'uncertain' : state.busy ? 'loading' : 'empty';
+    const heading = !state.online ? '网络已断开' : uncertain ? '到站时间待确认' : state.busy ? '正在查询' : '暂无有效到站预估';
+    const detail = uncertain ? '记录中的时间异常、缺失或已经过期，暂不推荐最快一班；下方保留站数供核对。'
+      : '不代表没有公交，可能尚未发车、站名不匹配或数据源暂未提供。';
+    hero.append(node('h2', '', heading), node('p', '', state.busy && !uncertain ? '正在分别获取两个方向。' : detail));
+  }
+
+  const failed = state.sides.filter(s => s.status === 'error');
+  $('status').dataset.tone = failed.length || listView.uncertain || !state.online ? 'warn' : 'normal';
+  const message = state.busy ? '正在刷新，旧记录不会被标成刚更新…'
+    : !state.online ? '当前离线：预约界面仍可使用，但实时公交已停止推荐。'
+    : `${failed.length ? `${failed.length} 个方向请求失败 · ` : ''}共 ${listView.total} 条记录 · 当前显示 ${listView.shown.length} 条${listView.uncertain ? ` · ${listView.uncertain} 条不参与推荐` : ''}。`;
+  if($('status').textContent!==message)$('status').textContent=message;
+  $('count').textContent = `${listView.candidates.length} 条有效预估`;
+
+  const cards = listView.shown.map(row => {
+    const card = node('article', 'bus'); card.dataset.quality = row.eligible ? 'valid' : 'unverified';
+    const top = node('div', 'row-head');
+    top.append(node('div', 'line-name', row.line), node('div', 'eta', row.eligible ? row.eta : row.stops === null ? '时间未知' : `${row.stops} 站`));
+    card.append(top, node('p', 'destination', `开往 ${row.destination} · 接口方向 ${row.side}`));
+    if (row.eligible) {
+      card.append(node('p', 'quality', `${row.stops === null ? '未提供剩余站数' : `还有 ${row.stops} 站`}${formatArrival(row)}`));
+      card.append(node('p', 'confidence', `${confidenceText(row)}${rowTrend(row) ? ` · ${rowTrend(row)}` : ''}`));
+    } else card.append(node('p', 'quality', row.stale ? '旧记录 · 已停止推荐，请等待重新获取' : `时间待确认 · ${row.issues[0] || '无有效预估'}`));
+    card.append(node('div', 'source', `${ageLabel(row.receivedAt)} · ${row.stationVerified ? '上车站已匹配' : '上车站未确认'} · ${row.timeSource}`));
+    return card;
+  });
+  $('list').replaceChildren(...(cards.length ? cards : [node('div', 'empty', state.busy ? '等待数据源返回…' : '暂无匹配的车辆记录。可切换全部方向核对。')]));
+
+  const diag = state.sides.map(s => node('p', '', `方向 ${s.side}：${s.status === 'ok' ? `${s.rows.length} 条记录` : s.status === 'error' ? `失败：${s.error}` : '尚未获取'}${s.receivedAt !== null ? `；上次成功获取 ${chinaTime(s.receivedAt)}` : ''}${s.notices.length ? `；${s.notices.join('；')}` : ''}`));
+  $('diagnostics').replaceChildren(...diag);
+  $('minhui').setAttribute('aria-pressed', String(state.onlyMinhui));
+  $('all').setAttribute('aria-pressed', String(!state.onlyMinhui));
+  $('refresh').disabled = state.busy; $('refresh').textContent = state.busy ? '查询中…' : '立即刷新';
+  $('pause').textContent = state.paused ? '恢复' : '暂停'; $('pause').setAttribute('aria-pressed', String(state.paused));
+  $('notify').textContent = notificationStateText();
+  $('notify').disabled = !notificationSupport() || Notification.permission === 'denied';
+
+
+  updateClock();
+  document.body.dataset.version = APP_VERSION;
+  document.body.dataset.state = state.busy ? 'loading' : 'ready';
+}
+
+function cancel() {
+  state.generation++; state.controllers.forEach(c => c.abort()); state.controllers = [];
+  clearTimeout(state.timer); state.timer = null; state.nextAt = 0; state.busy = false;
+}
+function schedule() {
+  clearTimeout(state.timer); state.nextAt = 0;
+  if (state.paused || document.hidden || !state.online) return;
+  const failures = state.sides.filter(s => s.status === 'error').length;
+  const delay = failures === 2 ? 40000 : 20000;
+  state.nextAt = Date.now() + delay;
+  state.timer = setTimeout(refresh, delay);
+}
+async function fetchSide(query, side, controller) {
+  const url = new URL(API); url.searchParams.set('city', query.city); url.searchParams.set('site', query.site);
+  if (side === 'B') url.searchParams.set('backward', '1');
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(url, { signal: controller.signal, cache: 'no-store', credentials: 'omit' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const json = await response.json();
+    const receivedAt = Date.now();
+    return { ...decodeResponse(json, query, side, receivedAt), receivedAt };
+  } finally { clearTimeout(timer); }
+}
+function errorMessage(error) {
+  if (error.name === 'AbortError') return '请求超时，请稍后重试';
+  if (error instanceof TypeError) return '网络或接口不可达，也可能被跨域策略阻止';
+  if (error instanceof SyntaxError) return '接口未返回可解析的 JSON';
+  return String(error.message || '请求失败').slice(0, 120);
+}
+
+async function ensureAudioContext() {
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtor) throw new Error('当前浏览器不支持页面提示音');
+  if (!audioContext) audioContext = new AudioCtor();
+  if (audioContext.state === 'suspended') await audioContext.resume();
+  state.soundArmed = audioContext.state === 'running';
+  return audioContext;
+}
+function tone(freq = 880, duration = 0.18, gainValue = 0.13, delay = 0) {
+  if (!audioContext || audioContext.state !== 'running') return;
+  const start = audioContext.currentTime + delay;
+  const osc = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  osc.type = 'sine'; osc.frequency.setValueAtTime(freq, start);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(gainValue, start + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  osc.connect(gain); gain.connect(audioContext.destination);
+  osc.start(start); osc.stop(start + duration + 0.03);
+}
+function playChime() {
+  tone(784, 0.18, 0.11, 0); tone(988, 0.2, 0.12, 0.24); tone(1175, 0.26, 0.11, 0.5);
+  try { navigator.vibrate?.([150, 80, 220]); } catch {}
+}
+function playAlarmBurst() {
+  if (!state.soundArmed) return;
+  tone(880, 0.28, 0.16, 0); tone(880, 0.28, 0.16, 0.38); tone(660, 0.42, 0.16, 0.78);
+  try { navigator.vibrate?.([300, 150, 300, 150, 500]); } catch {}
+}
+function stopAlarm() {
+  clearInterval(state.alarmInterval); state.alarmInterval = null;
+  clearTimeout(state.alarmStopTimer); state.alarmStopTimer = null;
+  state.alarmActive = false;
+  $('alarm-overlay').hidden = true;
+  try { navigator.vibrate?.(0); } catch {}
+}
+function startAlarm(title, text) {
+  stopAlarm();
+  state.alarmActive = true;
+  $('alarm-title').textContent = title;
+  $('alarm-text').textContent = text;
+  $('alarm-overlay').hidden = false;
+  playAlarmBurst();
+  if (state.soundArmed) state.alarmInterval = setInterval(playAlarmBurst, 2300);
+  state.alarmStopTimer = setTimeout(stopAlarm, 30000);
+}
+async function showSystemNotification(title, body, tag = 'bus-reminder') {
+  if (!notificationSupport() || Notification.permission !== 'granted') return false;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.showNotification(title, {
+      body, tag, renotify: true, silent: false,
+      icon: './bus-icon-192.png', badge: './bus-icon-192.png',
+      data: { url: new URL('./v2.html', location.href).href }
+    });
+    return true;
+  } catch {
+    try { new Notification(title, { body, tag, silent: false }); return true; } catch { return false; }
+  }
+}
+async function showArrivalReminder(title, body) {
+  if (!state.notifyEnabled) return;
+  if (state.soundArmed && !document.hidden) playChime();
+  await showSystemNotification(title, body, 'bus-arrival');
+}
+function maybeNotify() {
+  if(!state.notifyEnabled)return;
+  const targetView = buildView(state.sides, { onlyMinhui: true, online: state.online });
+  const plan = buildCommutePlan(targetView, state.walkMinutes, state.bufferMinutes);
+  const row = plan.target || (plan.kind === 'tight' ? plan.first : null);
+  if (!row || row.seconds === null || row.seconds > state.alertMinutes * 60) return;
+  const id = row.vehicleId || row.key;
+  if (state.notified.has(id)) return;
+  state.notified.add(id);
+  const body = plan.kind === 'go' ? `${row.line} 约 ${row.eta} 到${state.query.site}，按你的步行时间现在出门比较合适。`
+    : plan.kind === 'next' ? `首班可能赶不上，建议准备等 ${row.line}，约 ${row.eta} 到${state.query.site}。`
+    : `${row.line} 约 ${row.eta} 到${state.query.site}，请打开页面再确认。`;
+  showArrivalReminder(`${state.query.site} → 民辉 · 公交提醒`, body);
+}
+
+function checkAppointment() {
+  if (!Number.isFinite(state.appointmentAt)) return;
+  const now = Date.now();
+  const due = state.appointmentAt - state.appointmentLead * 60000;
+  if (state.appointmentFiredAt === state.appointmentAt) return;
+  if (now < due) return;
+  if (now > state.appointmentAt + 120000) { renderAppointment(); return; }
+  state.appointmentFiredAt = state.appointmentAt;
+  markFired(state.appointmentAt);
+  savePrefs();
+  const title = '该准备出发了';
+  const text = `${appointmentLabel(state.appointmentAt)} · ${state.booked} → 民辉`;
+  if (!document.hidden) startAlarm(title, text);
+  showSystemNotification(`${state.booked} → 民辉 · 预约提醒`, `${text}。打开通勤助手再确认实时公交。`, 'bus-appointment');
+  renderAppointment();
+}
+async function refresh() {
+  if (document.hidden || !state.online) { render(); return; }
+  const previous = snapshotVehicles();
+  cancel(); const generation = state.generation, query = { ...state.query };
+  state.busy = true; render();
+  await Promise.all(state.sides.map(async (previousSide, index) => {
+    const controller = new AbortController(); state.controllers.push(controller);
+    try {
+      const data = await fetchSide(query, previousSide.side, controller);
+      if (generation !== state.generation) return;
+      state.sides[index] = { side: previousSide.side, status: 'ok', error: '', ...data };
+    } catch (error) {
+      if (generation !== state.generation) return;
+      state.sides[index] = { ...previousSide, status: 'error', error: errorMessage(error) };
+    }
+    if (generation === state.generation) render();
+  }));
+  if (generation !== state.generation) return;
+  state.busy = false; state.controllers = [];
+  calculateTrends(previous); state.previousVehicles = snapshotVehicles();
+  maybeNotify(); checkAppointment(); schedule(); render();
+}
+
+$('query-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const query = { city: $('city').value.trim(), site: $('site').value.trim() };
+  if (!query.city || !query.site) return;
+  const changed = query.city !== state.query.city || query.site !== state.query.site;
+  cancel(); state.query = query;
+  if (changed) { state.sides = freshSides(); state.notified.clear(); state.trends.clear(); }
+  syncStation(); savePrefs(); document.querySelector('.settings').open=false; window.scrollTo(0,0);
+  refresh();
+});
+$('commute-form').addEventListener('change', () => {
+  state.walkMinutes = clampInt($('walk').value, 0, 30, 4);
+  state.bufferMinutes = clampInt($('buffer').value, 0, 10, 1);
+  state.alertMinutes = clampInt($('alert').value, 1, 30, 6);
+  syncFields(); savePrefs(); render(); maybeNotify();
+});
+$('notify').addEventListener('click', async () => {
+  if (!notificationSupport()) return;
+  if (Notification.permission === 'default') { try { await Notification.requestPermission(); } catch {} }
+  if (Notification.permission === 'granted') {
+    state.notifyEnabled = !state.notifyEnabled;
+    if (state.notifyEnabled) state.notified.clear();
+    savePrefs(); render(); maybeNotify();
+  } else render();
+});
+$('sound-enable').addEventListener('click', async () => {
+  try { await ensureAudioContext(); playChime(); renderAppointment(); }
+  catch (error) { $('appointment-status').dataset.tone = 'warn'; $('appointment-status').textContent = error.message || '无法启用页面提示音。'; }
+});
+$('appointment-save').addEventListener('click', async () => {
+  if(!validateBooking())return; state.booked=state.query.site; $('feedback').textContent='';
+  const raw = $('appointment-time').value;
+  const at = raw ? new Date(raw).getTime() : NaN;
+  const lead = clampInt($('appointment-lead').value, 0, 60, 5);
+  if (!Number.isFinite(at) || at <= Date.now()) {
+    $('appointment-status').dataset.tone = 'warn';
+    $('appointment-status').textContent = '请选择一个未来时间。';
+    return;
+  }
+  state.appointmentAt = at; state.appointmentLead = lead; state.appointmentFiredAt = 0; state.appointmentCalendarExported = false;
+  markFired(0); savePrefs();
+  if (notificationSupport() && Notification.permission === 'default') { try { await Notification.requestPermission(); } catch {} }
+  renderAppointment(); checkAppointment();
+});
+$('appointment-clear').addEventListener('click', () => {
+  $('feedback').textContent=''; stopAlarm(); state.appointmentAt = null; state.appointmentFiredAt = 0; state.appointmentCalendarExported = false;
+  markFired(0); savePrefs(); $('appointment-time').value = ''; renderAppointment();
+});
+
+$('alarm-stop').addEventListener('click', stopAlarm);
+$('refresh').addEventListener('click', refresh);
+$('pause').addEventListener('click', () => {
+  state.paused = !state.paused;
+  if (state.paused) { clearTimeout(state.timer); state.nextAt = 0; render(); } else refresh();
+});
+$('minhui').addEventListener('click', () => { state.onlyMinhui = true; render(); });
+$('all').addEventListener('click', () => { state.onlyMinhui = false; render(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancel();
+  else { state.online = navigator.onLine; checkAppointment(); render(); if (!state.paused && state.online) refresh(); }
+});
+window.addEventListener('offline', () => { state.online = false; cancel(); render(); });
+window.addEventListener('online', () => { state.online = true; render(); if (!state.paused) refresh(); });
+window.addEventListener('pagehide', cancel);
+window.addEventListener('pageshow', event => {
+  if (event.persisted) { state.online = navigator.onLine; checkAppointment(); render(); if (!state.paused && state.online) refresh(); }
+});
+
+function updateClock(){
+  const times = state.sides.map(s => s.receivedAt).filter(Number.isFinite);
+  $('age').textContent = times.length ? ageLabel(Math.min(...times)) : '尚未获取数据';
+  $('next').textContent = !state.online ? '离线 · 预约仍可用' : state.paused ? '自动刷新已暂停' : state.busy ? '分别查询两个方向' : state.nextAt ? `${Math.max(0, Math.ceil((state.nextAt - Date.now()) / 1000))}秒后刷新` : '自动刷新已开启';
+}
+function syncStation(){
+ const {site,city}=state.query;
+ $('town').textContent=$('city').value=city;
+ $('site').value=site;
+ $('heading').textContent=site+' → 民辉';
+ document.title=site+' → 民辉 · 通勤助手';
+}
+function syncFields(){
+  $('walk').value = String(state.walkMinutes); $('buffer').value = String(state.bufferMinutes); $('alert').value = String(state.alertMinutes);}
+syncStation();syncFields();
+function validateBooking(){
+ const lead=$('appointment-lead'), at=new Date($('appointment-time').value).getTime();
+ const err=!lead.validity.valid?'提前时间需为 0 到 60 的整数。':!(at>Date.now())?'请选择未来的出发时间。':at-lead.valueAsNumber*60000<=Date.now()?'提醒时间已过，请减少提前分钟数或推迟出发。':'';
+ $('feedback').dataset.tone='warn'; $('feedback').textContent=err;
+ return !err;
+}
+document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>{
+ const panel=document.querySelector('.'+b.dataset.panel);
+ panel.open=true;panel.querySelector('summary').focus({preventScroll:true});panel.scrollIntoView({block:'start'});
+});
+document.querySelector('.appointment').oninput=()=>{$('feedback').textContent=''};
+setInterval(()=>{
+ if(document.hidden)return;
+ checkAppointment();renderAppointment();updateClock();
+ if(state.sides.some(x=>x.status==='ok'&&!x.expired&&Date.now()-x.receivedAt>=FRESH_MS)){
+ for(const x of state.sides)if(x.status==='ok'&&Date.now()-x.receivedAt>=FRESH_MS)x.expired=true;
+ render();
+ }
+},1000);
+
+
+if (Number.isFinite(state.appointmentAt)) {
+  $('appointment-time').value = formatDateTimeLocal(state.appointmentAt);
+  $('appointment-lead').value = String(state.appointmentLead);
+}
+if ('serviceWorker' in navigator && ['https:', 'http:'].includes(location.protocol)) {
+  navigator.serviceWorker.register('./bus-sw.v2.2.js', { scope: './' }).then(reg => reg.update()).catch(() => {});
+}
+render(); checkAppointment(); if (state.online) refresh();
+
+
+;(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+
+  function setStatus(text, tone = 'normal') {
+    const el = $('feedback');
+    if (!el) return;
+    el.textContent = text;
+    el.dataset.tone = tone;
+  }
+
+  function currentAppointment() {
+    const raw = $('appointment-time')?.value || '';
+    const at = raw ? new Date(raw).getTime() : NaN;
+    const leadRaw = Number.parseInt($('appointment-lead')?.value || '5', 10);
+    const lead = Number.isFinite(leadRaw) ? Math.min(60, Math.max(0, leadRaw)) : 5;
+    if (!Number.isFinite(at)) throw new Error('请先选择预约出发时间。');
+    if (at <= Date.now()) throw new Error('这个时间已经过去了，请先选择未来时间。');
+    return { at, lead };
+  }
+
+  function utc(ms) {
+    const d = new Date(ms);
+    return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+  }
+
+  function esc(value) {
+    return String(value).replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  }
+
+  function makeIcs({ at, lead }) {
+    const end = at + 15 * 60000;
+    const uid = `bus-${at}@hch135861.github.io`;
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//群辉到民辉通勤助手//CN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTAMP:${utc(Date.now())}`,
+      `DTSTART:${utc(at)}`,
+      `DTEND:${utc(end)}`,
+      `SUMMARY:${esc(state.query.site+' → 民辉 · 公交出发')}`,
+      `DESCRIPTION:${esc('打开公交通勤助手确认实时到站。锁屏或页面关闭后，以系统日历提醒为准。')}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `TRIGGER:-PT${lead}M`,
+      `DESCRIPTION:${esc('该准备出发去'+state.query.site+'了')}`,
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ];
+    return lines.join('\r\n') + '\r\n';
+  }
+
+  function openCalendarImport(ics) {
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.type = 'text/calendar';
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.setAttribute('aria-label', '打开 iPhone 日历导入');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  }
+
+  function fallbackShare(ics, at) {
+    try {
+      const name = `公交-${new Date(at).toISOString().slice(0, 16).replace(/[:T]/g, '-')}.ics`;
+      const file = new File([ics], name, { type: 'text/calendar;charset=utf-8' });
+      if (navigator.canShare?.({ files: [file] })) {
+        return navigator.share({ files: [file], title: '公交预约' });
+      }
+    } catch {}
+    return Promise.reject(new Error('当前浏览器无法直接打开日历导入。'));
+  }
+
+  async function oneTapCalendar(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    try {
+      if(!validateBooking())return;const data = currentAppointment();
+      const ics = makeIcs(data);
+      state.booked=state.query.site;state.appointmentAt=data.at;state.appointmentLead=data.lead;state.appointmentFiredAt=0;markFired(0);savePrefs();renderAppointment();
+      setStatus('已保存网页预约。请在日历中确认添加。', 'good');
+      try {
+        openCalendarImport(ics);
+      } catch {
+        await fallbackShare(ics, data.at);
+      }
+    } catch (error) {
+      setStatus(error?.message || '无法生成日历事件。', 'warn');
+    }
+  }
+
+  $('calendar-export').addEventListener('click',oneTapCalendar);
+})();</script></body></html>
