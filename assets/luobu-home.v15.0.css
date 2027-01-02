@@ -1,0 +1,95 @@
+/* The scene remains edge to edge. Keep controls out of the WebGL capture. */
+body {
+    --light:#ffd0ea; --accent:#f5acd5; --glass:#17142bbb; --line:#ffe1fd24;
+    --top-edge:max(14px, env(safe-area-inset-top));
+}
+body[data-theme=rose] { --light:#ffcedd; --accent:#ff8fad }
+body[data-theme=aurora] { --light:#afffe6; --accent:#7cebdc }
+body[data-theme=gold] { --light:#ffecb4; --accent:#ffba81 }
+body[data-theme=moon] { --light:#dbedff; --accent:#9ac2ff }
+#topbar { top:var(--top-edge); gap:4px }
+.brand strong { display:flex; align-items:center; gap:8px; color:var(--light); font-weight:600 }
+.brand svg, .utilities svg {
+    width:20px; height:20px; fill:none; stroke:currentColor;
+    stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round;
+}
+.brand svg { width:22px; height:22px }
+.brand small { letter-spacing:.4px; color:#c0b4ce }
+.utilities, #hud .actions, #focus-controls {
+    display:flex; gap:0; padding:3px; border:1px solid var(--line); border-radius:32px;
+    background:var(--glass); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+}
+.utilities button, #hud .actions button, #focus-controls button {
+    border:none; background:transparent; padding:0; color:#f5eafa;
+    border-radius:25px; font-size:14px; min-height:44px;
+}
+.utilities button { display:grid; place-content:center; width:44px }
+#focus-controls button { padding:0 14px }
+#hud .actions { flex-wrap:nowrap; max-width:384px; margin:auto; gap:2px }
+#hud .actions button { flex:1; pointer-events:auto; backdrop-filter:none; -webkit-backdrop-filter:none }
+#hud #replay {
+    min-width:0; flex:1.65; color:#29162f; font-weight:600;
+    background:linear-gradient(115deg,var(--light),var(--accent)); box-shadow:0 0 22px #f3a5db24;
+}
+#hud #replay::before { content:"♥"; display:inline; margin-right:5px; font-size:15px }
+#hud #pause { color:var(--light) }
+#hud #pause::before {
+    content:""; display:inline-block; width:7px; height:10px;
+    border-inline:2px solid; margin-right:6px;
+}
+#hud #pause[aria-pressed=true]::before { width:0; height:0; border:5px solid transparent; border-left:8px solid; margin-right:1px }
+@media (hover:hover) {
+    .utilities button:enabled:hover, #hud .actions button:enabled:hover, #focus-controls button:enabled:hover { background:#fff1 }
+    #hud #replay:enabled:hover { background:var(--light) }
+}
+#hud { bottom:calc(20px + env(safe-area-inset-bottom)) }
+#install-hint { font-size:12px; letter-spacing:1.4px; margin:4px auto 14px; color:#beb1ca; text-shadow:0 1px 4px #000 }
+#cinema-quick {
+    position:fixed; top:calc(var(--top-edge) + 4px); left:50%; transform:translateX(-50%);
+    padding:0 17px; margin:0; color:var(--light); background:var(--glass); border-color:var(--line);
+}
+#cinema-quick small { color:var(--light); opacity:.84 }
+#palette { display:flex; justify-content:center; gap:2px; margin:auto; width:max-content }
+#palette button {
+    pointer-events:auto; display:grid; place-items:center; width:44px; height:44px;
+    border:0; background:transparent; border-radius:50%;
+}
+#palette button::before {
+    content:""; width:19px; height:19px; border-radius:50%;
+    background:linear-gradient(155deg,var(--top) 12%,var(--base) 87%);
+    box-shadow:inset 1px 1px 2px #fff6,0 0 14px color-mix(in srgb,var(--base) 24%,transparent);
+}
+#palette button[aria-pressed=true]::before {
+    outline:1.5px solid var(--light); outline-offset:4px;
+    box-shadow:0 0 18px var(--base);
+}
+#palette button:disabled { pointer-events:none }
+body:not([data-state=idle]) :is(#palette,#install-hint) { visibility:hidden }
+@media (max-width:760px) {
+    #cinema-quick { top:calc(var(--top-edge) + 72px) }
+}
+@media (max-width:360px) {
+    .utilities { padding:1px }
+    #topbar { left:max(8px,env(safe-area-inset-left)); right:max(8px,env(safe-area-inset-right)) }
+    .brand strong { font-size:12px; gap:4px }
+    .brand small { font-size:9px; letter-spacing:0 }
+    #hud .actions button { font-size:13px }
+}
+@media (orientation:landscape) and (max-height:900px) { #install-hint { display:none } }
+@media (max-height:700px) {
+    #install-hint { display:none }
+    #hud { bottom:calc(8px + env(safe-area-inset-bottom)) }
+    #palette { margin-bottom:5px }
+    #cinema-quick { padding-inline:12px; top:calc(var(--top-edge) + 56px) }
+}
+@media (max-height:700px) and (min-width:690px) {
+    #cinema-quick { top:calc(var(--top-edge) + 4px); left:46% }
+}
+@media (max-height:560px) and (orientation:landscape) {
+    #palette { position:fixed; left:max(12px,env(safe-area-inset-left)); top:50%; transform:translateY(-50%); flex-direction:column; gap:0 }
+    #cinema-quick { top:calc(var(--top-edge) + 4px); left:43% }
+    #cinema-quick small { display:none }
+}
+@media (max-height:560px) and (max-width:560px) {
+    #cinema-quick { top:calc(var(--top-edge) + 54px); left:50% }
+}

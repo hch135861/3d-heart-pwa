@@ -171,6 +171,35 @@ async def main() -> None:
                 assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')===null")
                 await page.locator('#loading').wait_for(state='hidden')
                 await page.screenshot(path=str(OUT / f'{name}-heart.png'))
+                assert await page.locator('#palette button').count() == 5
+                await page.click('#quick-focus')
+                assert await page.is_hidden('#topbar') and await page.is_visible('#exit-focus')
+                await page.keyboard.press('Escape')
+                assert await page.evaluate("document.activeElement.id") == 'quick-focus'
+                await page.click('#pause')
+                for theme in ['aurora','moon','gold','rose']:
+                    await page.click(f'[data-palette="{theme}"]')
+                    assert await page.get_attribute('body','data-theme') == theme
+                    assert await page.get_attribute('#palette [aria-pressed=true]','data-palette') == theme
+                    assert await page.get_attribute('#pause','aria-pressed') == 'true'
+                if name == 'mobile':
+                    await page.screenshot(path=str(OUT / 'mobile-rose.png'))
+                    await page.reload()
+                    await page.wait_for_function("document.body.dataset.ready === 'true'")
+                    assert await page.get_attribute('#palette [aria-pressed=true]','data-palette') == 'rose'
+                    for w,h in [(320,568),(844,390),(width,height)]:
+                        await page.set_viewport_size({'width':w,'height':h})
+                        assert await page.evaluate("""() => {
+                            const targets=[...document.querySelectorAll('#topbar button,#palette button,#cinema-quick,.actions button')];
+                            return targets.every(b=>{
+                                const r=b.getBoundingClientRect();
+                                return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
+                                    b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+                            });
+                        }"""), (w,h)
+                else:
+                    await page.click('#pause')
+                await page.click('[data-palette="classic"]')
                 if reduced == 'reduce':
                     # Render the real ambient layer in isolation and inspect GPU pixels.
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
