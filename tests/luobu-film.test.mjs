@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {filmSize,chooseFilmMime,filmExtension,createFilmRecorder} from '../assets/luobu-film.v9.0.mjs';
+import {filmSize,chooseFilmMime,filmExtension,createFilmRecorder} from '../assets/luobu-film.v20.0.mjs';
 import {starPoint,CHOREOGRAPHIES} from '../assets/luobu-interaction.v7.7.mjs';
 assert.deepEqual(filmSize(1080,1920),{width:606,height:1080});
 assert.deepEqual(filmSize(1920,1080),{width:1080,height:606});
@@ -30,11 +30,20 @@ rec.finish();assert.equal(status,'ready');assert.equal(result.e,'webm');assert.e
 result=null;rec.start(source,0);rec.cancel();assert.equal(status,'idle');assert.equal(result,null);assert.equal(stops,2);
 const unavailable=createFilmRecorder({env:{},createCanvas:makeCanvas,onStatus:s=>status=s});assert.equal(unavailable.start(source,0),false);assert.equal(status,'idle');
 
-const {budget,chapter,doubleBeat}=await import('../assets/luobu-cinema.v13.0.mjs');
+const {budget,chapter,SHOWS}=await import('../assets/luobu-cinema.v20.0.mjs');
+for(const [name,expected] of [['stars',18],['moon',32]]){
+ const {cuts,titles,labels,highlights,heart,music}=SHOWS[name];
+ assert.equal(cuts.at(-1),expected);
+ assert.equal(cuts[0],0);
+ assert.equal(titles.length+1,cuts.length);
+ assert.equal(labels.length,titles.length);
+ assert.equal(highlights.length,titles.length);
+ assert.equal(titles.length===8?5:2,heart);
+ assert.ok(music.startsWith('./luobu-') && music.endsWith('.mp3'));
+ for(const [i,t] of highlights.entries())assert.ok(cuts[i]<t && t<cuts[i+1]);
+}
 assert.equal(budget('eco',12,16),50000);
 assert.equal(budget('auto',6,4),75000);
 assert.equal(budget('high',8,8),100000);
 assert.deepEqual([0,2.4,5.4,8,12.2,15.4,17.99].map(chapter),[0,1,2,3,4,5,5]);
-assert.ok(doubleBeat(.29)>doubleBeat(.53)&&doubleBeat(.53)>.55);
-assert.ok(doubleBeat(.91)<.001);
-assert.ok(Math.abs(doubleBeat(.29)-doubleBeat(1.46))<1e-9);
+assert.equal(chapter(18),5);

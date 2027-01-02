@@ -14,6 +14,8 @@ import threading
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+LIVE_ONLY = os.getenv('LUOBU_LIVE_ONLY') == '1'
+MOON_ONLY = os.getenv('LUOBU_MOON_ONLY') == '1' or LIVE_ONLY
 HEART_ONLY = os.getenv('LUOBU_HEART_ONLY') == '1'
 MOVIE_ONLY = os.getenv('LUOBU_MOVIE_ONLY') == '1'
 WEBKIT = os.getenv('LUOBU_WEBKIT') == '1'
@@ -136,6 +138,125 @@ async def check_motion(page):
     assert min(result['trailFrames'])>1500, result
     return result
 
+async def check_realtime(page):
+    await page.click('#settings')
+    await page.select_option('#cinema-program','moon')
+    await page.select_option('#cinema-format','portrait')
+    await page.select_option('#cinema-export','realtime')
+    await page.check('#cinema-piano')
+    await page.click('#cinema-record')
+    await page.wait_for_function("document.querySelector('#cinema').dataset.export==='realtime'")
+    await page.wait_for_function("document.querySelector('#cinema').dataset.act==='8'",timeout=46000)
+    await page.locator('#cinema-save').wait_for(state='visible',timeout=14000)
+    stats=await page.evaluate("""async()=>{
+        const {Input,BufferSource,ALL_FORMATS}=await import('./vendor/mediabunny-1.66.8/mediabunny.min.mjs');
+        const bytes=await (await fetch(document.querySelector('#cinema-save').href)).arrayBuffer();
+        const input=new Input({source:new BufferSource(bytes),formats:ALL_FORMATS});
+        try{
+            const [video,audio]=await Promise.all([input.getPrimaryVideoTrack(),input.getPrimaryAudioTrack()]);
+            return {duration:await video.computeDuration(),sound:await audio.computeDuration(),
+                    frames:(await video.computePacketStats()).packetCount,bytes:bytes.byteLength};
+        }finally{input.dispose();}
+    }""")
+    assert 31.4<stats['duration']<34 and 31.4<stats['sound']<34 and stats['frames']>100,stats
+    assert stats['bytes']<32*1024*1024, stats
+    await page.click('#cinema-close')
+    await page.click('#settings-close')
+    return stats
+
+async def check_moon(page):
+    await page.tap('#moon-quick')
+    await page.wait_for_function("document.querySelector('#cinema').dataset.act==='1'")
+    assert await page.get_attribute('#cinema','data-program') == 'moon'
+    assert await page.locator('#cinema-chapters button').count()==8
+    assert await page.get_attribute('#cinema-seek','max') == '32'
+    if await page.get_attribute('#cinema','data-paused')!='true':
+        await page.click('#cinema-toggle')
+    audio=await page.evaluate("""() => ({
+        context:Boolean(window.AudioContext||window.webkitAudioContext),
+        mp3:document.createElement('audio').canPlayType('audio/mpeg'),
+        quiet:document.querySelector('#cinema').dataset.quiet==='true'
+    })""")
+    if not audio['context']:
+        print('Preview audio capabilities:',audio,flush=True)
+    if audio['quiet'] or not (audio['context'] or audio['mp3']):
+        assert await page.is_hidden('#cinema-sound')
+    else:
+        await page.click('#cinema-sound')
+        await page.wait_for_function("document.querySelector('#cinema-sound').getAttribute('aria-pressed')==='true'")
+        assert await page.get_attribute('#cinema','data-paused')=='true'
+        await page.click('#cinema-toggle')
+        await page.wait_for_function("document.querySelector('#cinema').dataset.paused==='false'")
+        if not audio['context']:
+            await page.wait_for_function("""()=> {
+                const track=document.querySelector('#cinema audio');
+                return track && track.currentTime>0 && track.duration>31 && !track.paused;
+            }""",timeout=9000)
+        await page.click('#cinema-toggle')
+        await page.click('#cinema-sound')
+        assert await page.get_attribute('#cinema-sound','aria-pressed')=='false'
+        assert not await page.locator('#cinema audio').count()
+    names=['月升','海灯','鲸跃','蝶梦','双星','心动','肖像','来信']
+    for i,label in enumerate(names):
+        await page.locator('#cinema-chapters button').nth(i).click()
+        assert await page.get_attribute('#cinema','data-act') == str(i+1)
+        assert await page.inner_text('#cinema-chapters [aria-current=step]')==label
+        if i==2 and MOON_ONLY:
+            for w,h in [(320,568),(390,844),(844,390),(390,844)]:
+                await page.set_viewport_size({'width':w,'height':h})
+                assert await page.evaluate("""() => {
+                    const buttons=[...document.querySelectorAll('#cinema button:not([hidden])')];
+                    const rects=buttons.map(b=>b.getBoundingClientRect());
+                    return rects.every((r,i)=>r.width>=39&&r.height>=40&&r.top>=0&&r.bottom<=innerHeight&&
+                        r.left>=0&&r.right<=innerWidth&&rects.every((s,j)=>i===j||r.right<=s.x||s.right<=r.x||
+                            r.bottom<=s.top||s.bottom<=r.top));
+                }"""),(w,h)
+                if w==390:
+                    await page.screenshot(path=OUT/'moon-player.png')
+    await page.keyboard.press('ArrowRight')
+    assert await page.get_attribute('#cinema','data-act')=='1'
+    await page.click('#cinema-close')
+    assert not await page.locator('#cinema canvas').count()
+    await page.click('#settings')
+    await page.select_option('#cinema-program','moon')
+    assert '八幕' in await page.inner_text('#cinema-play')
+    assert '月海' in await page.inner_text('#cinema-track')
+    await page.select_option('#cinema-program','stars')
+    await page.click('#settings-close')
+
+async def render_moon(page):
+    result=await page.evaluate("""async()=>{
+        const {makeShow,SHOWS}=await import('./assets/luobu-cinema.v20.0.mjs');
+        const c=document.createElement('canvas'), sheet=document.createElement('canvas');
+        const w=440,h=440;
+        c.width=w;c.height=h;
+        sheet.width=3*w;sheet.height=3*h;
+        const g=sheet.getContext('2d',{willReadFrequently:true});
+        const prefs={message:'愿星光伴你',portraitCrop:'full',theme:'classic'};
+        const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};
+        const draw=makeShow(c,raster,prefs,50000,SHOWS.moon), stats=[];
+        for(const [i,t] of [3.05,6.12,9.85,14.2,17.93,19.46,21.89,30.92,9.85].entries()){
+            const act=draw(t);
+            const x=(i%3)*w,y=Math.floor(i/3)*h;
+            g.drawImage(c,x,y);
+            const p=g.getImageData(x,y,w,h).data;
+            let lit=0,white=0,total=0;
+            for(let j=0;j<p.length;j+=4){
+                lit+=Math.max(p[j],p[j+1],p[j+2])>=135?1:0;
+                white+=Math.min(p[j],p[j+1],p[j+2])>248?1:0;
+                total+=p[j]+p[j+1]+p[j+2];
+            }
+            stats.push({act,lit,white,total});
+        }
+        return {image:sheet.toDataURL(),stats};
+    }""")
+    (OUT / 'moon-frames.png').write_bytes(base64.b64decode(result['image'].split(',')[1]))
+    stats=result['stats']
+    assert [s['act'] for s in stats]==[0,1,2,3,4,4,5,7,2]
+    assert stats[2]==stats[-1], 'seeking should not change the whale'
+    assert all(s['lit']>300 for s in stats), stats
+    return stats
+
 async def check_card(page):
     async def ready():
         await page.wait_for_function("""() => {
@@ -182,9 +303,11 @@ async def check_card(page):
     await page.click('#settings-close')
     assert await page.get_attribute('body','data-message') == '洛布辛苦啦'
 
-async def check_movie(page):
-    # Exercise the entire six-act export with a real piano track.
+async def check_movie(page, program='stars'):
+    # Decode and inspect each soundtrack and check all encoded chapter changes.
+    seconds, acts = (32,'12345678') if program=='moon' else (18,'123456')
     await page.click('#settings')
+    await page.select_option('#cinema-program',program)
     await page.select_option('#cinema-format','portrait')
     await page.check('#cinema-piano')
     if os.getenv('LUOBU_WEBM_ONLY') == '1':
@@ -206,7 +329,7 @@ async def check_movie(page):
         window.recordedActs=[];
         const observer=new MutationObserver(()=>{
             if(d.dataset.act!=='0')recordedActs.push(d.dataset.act);
-            if(d.dataset.act==='6')observer.disconnect();
+            if(d.dataset.act===(d.dataset.program==='moon'?'8':'6'))observer.disconnect();
         });
         observer.observe(d,{attributes:true,attributeFilter:['data-act']});
     }""")
@@ -214,12 +337,12 @@ async def check_movie(page):
     assert not await page.locator('#playback').is_visible()
     await page.wait_for_function("document.querySelector('#cinema').dataset.fps==='30'")
     await page.wait_for_function("""() => !document.querySelector('#cinema-save').hidden ||
-        !document.querySelector('#cinema').open""",timeout=120000)
+        !document.querySelector('#cinema').open""",timeout=180000)
     assert await page.locator('#cinema-save').is_visible(), await page.inner_text('#cinema-note')
     mode = await page.get_attribute('#cinema','data-export')
     frames = await page.get_attribute('#cinema','data-encoded')
-    assert mode == 'frames' and frames == '540', (mode,frames,await page.inner_text('#cinema-status'))
-    assert await page.evaluate('recordedActs') == list('123456')
+    assert mode == 'frames' and frames == str(seconds*30), (mode,frames,await page.inner_text('#cinema-status'))
+    assert await page.evaluate('recordedActs') == list(acts)
     await page.wait_for_function("document.querySelector('#cinema-video').videoWidth>0")
     assert await page.locator('#cinema-video').evaluate('v=>Math.abs(v.videoWidth/v.videoHeight-9/16)<.005')
     stats = await page.evaluate("""async ()=>{
@@ -236,8 +359,8 @@ async def check_movie(page):
         }finally{movie.dispose();await audio.close();}
     }""")
     print('Encoded movie:',stats,flush=True)
-    assert stats['frames'] == 540 and abs(stats['fps']-30) < .01 and abs(stats['seconds']-18) < .01, stats
-    assert 17.9 < stats['audioSeconds'] < 18.1, stats
+    assert stats['frames'] == seconds*30 and abs(stats['fps']-30) < .01 and abs(stats['seconds']-seconds) < .01, stats
+    assert seconds-.1 < stats['audioSeconds'] < seconds+.1, stats
     if os.getenv('LUOBU_WEBM_ONLY') == '1':
         assert stats['video']=='vp8' and stats['audio']=='opus', stats
     if os.getenv('LUOBU_SAVE_PREVIEW') == '1':
@@ -275,6 +398,8 @@ async def main() -> None:
                 ('mobile', 390, 844, 'no-preference', True),
                 ('reduced', 390, 844, 'reduce', True),
             ]:
+                if MOON_ONLY and name!='mobile':
+                    continue
                 if (MOVIE_ONLY or HEART_ONLY) and name != 'desktop':
                     continue
                 if not (MOVIE_ONLY or HEART_ONLY) and PREVIEW_ONLY and name != 'mobile':
@@ -302,6 +427,21 @@ async def main() -> None:
                     await page.wait_for_function("document.body.dataset.ready === 'true' || !document.querySelector('#retry').hidden")
                     assert await page.locator('#retry').is_hidden(), (await page.inner_text('#load-message'),errors)
                 await page.wait_for_function("document.body.dataset.ready === 'true'", timeout=60000)
+                if LIVE_ONLY:
+                    stats=await check_realtime(page)
+                    assert not errors, errors
+                    reports.append({'case':'Moonlit Tides realtime','result':'PASS','tracks':stats})
+                    await context.close()
+                    continue
+                if MOON_ONLY:
+                    await page.locator('#loading').wait_for(state='hidden')
+                    await page.screenshot(path=str(OUT / 'moon-home.png'))
+                    stats=await render_moon(page)
+                    await check_moon(page)
+                    assert not errors, errors
+                    reports.append({'case':'Moonlit Tides','result':'PASS','views':stats})
+                    await context.close()
+                    continue
                 if HEART_ONLY:
                     await page.locator('#loading').wait_for(state='hidden')
                     await page.click('#pause')
@@ -312,7 +452,7 @@ async def main() -> None:
                     await context.close()
                     continue
                 if MOVIE_ONLY:
-                    await check_movie(page)
+                    await check_movie(page,os.getenv('LUOBU_PROGRAM','stars'))
                     assert not errors, errors
                     reports.append({'case': 'movie', 'result': 'PASS'})
                     await context.close()
@@ -357,7 +497,7 @@ async def main() -> None:
                     for w,h in [(320,568),(844,390),(width,height)]:
                         await page.set_viewport_size({'width':w,'height':h})
                         assert await page.evaluate("""() => {
-                            const targets=[...document.querySelectorAll('#topbar button,#palette button,#cinema-quick,.actions button')];
+                            const targets=[...document.querySelectorAll('#topbar button,#palette button,#cinema-quick,#moon-quick,.actions button')];
                             return targets.every(b=>{
                                 const r=b.getBoundingClientRect();
                                 return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
@@ -493,6 +633,8 @@ async def main() -> None:
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
+                if mobile:
+                    await check_moon(page)
                 if name == 'mobile' and not WEBKIT:
                     await check_card(page)
                 if mobile:
@@ -784,6 +926,14 @@ async def main() -> None:
                     await page.tap('#card-quick')
                     await page.locator('#card-save').wait_for(state='visible')
                     await page.click('#card-close')
+                    await page.tap('#moon-quick')
+                    if name=='mobile':
+                        await page.click('#cinema-sound')
+                        await page.wait_for_function("document.querySelector('#cinema-sound').getAttribute('aria-pressed')==='true'")
+                        await page.click('#cinema-sound')
+                    await page.locator('#cinema-chapters button').nth(2).click()
+                    assert await page.get_attribute('#cinema','data-act')=='3'
+                    await page.click('#cinema-close')
                     await page.locator('#settings').click()
                     await page.locator('#pref-portraitPreset').select_option('cutout')
                     await page.locator('#pref-portraitCrop').select_option('full')
@@ -904,7 +1054,7 @@ async def main() -> None:
                     assert not await page.locator('#anniversary-badge').is_visible()
                     # A glyph mask may use a font, but the visible canvas must draw particles.
                     particle_stats = await page.evaluate("""async () => {
-                        const {makeShow}=await import('./assets/luobu-cinema.v19.0.mjs');
+                        const {makeShow}=await import('./assets/luobu-cinema.v20.0.mjs');
                         const c=document.createElement('canvas');c.width=390;c.height=720;
                         const ctx=c.getContext('2d',{willReadFrequently:true});
                         const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};
@@ -935,6 +1085,7 @@ async def main() -> None:
                         assert min(frame['upper'],frame['lower']) > 400, frame
                     for frame in particle_stats[5:]:
                         assert min(frame['upper'],frame['lower']) > 50, frame
+                    await check_movie(page,'moon')
                     await check_movie(page)
                     # V7: full multi-stage journey with real native canvas recording.
                     await page.locator('#settings').click()
@@ -1014,6 +1165,14 @@ async def main() -> None:
                     await page.tap('#card-quick')
                     await page.locator('#card-save').wait_for(state='visible')
                     await page.click('#card-close')
+                    await page.tap('#moon-quick')
+                    if name=='mobile':
+                        await page.click('#cinema-sound')
+                        await page.wait_for_function("document.querySelector('#cinema-sound').getAttribute('aria-pressed')==='true'")
+                        await page.click('#cinema-sound')
+                    await page.locator('#cinema-chapters button').nth(2).click()
+                    assert await page.get_attribute('#cinema','data-act')=='3'
+                    await page.click('#cinema-close')
                     await page.locator('#settings').click()
                     await page.locator('#pref-portraitPreset').select_option('cutout')
                     await page.locator('#settings-apply').click()
@@ -1036,7 +1195,7 @@ async def main() -> None:
             await browser.close()
     finally:
         server.shutdown()
-        report_file = 'heart-results.json' if HEART_ONLY else 'movie-results.json' if MOVIE_ONLY else ('preview-results.json' if PREVIEW_ONLY else 'results.json')
+        report_file = 'realtime-results.json' if LIVE_ONLY else 'moon-results.json' if MOON_ONLY else 'heart-results.json' if HEART_ONLY else 'movie-results.json' if MOVIE_ONLY else ('preview-results.json' if PREVIEW_ONLY else 'results.json')
         (OUT / report_file).write_text(json.dumps(reports, ensure_ascii=False, indent=2))
     print(json.dumps(reports, ensure_ascii=False, indent=2))
 
