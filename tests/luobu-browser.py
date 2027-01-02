@@ -26,6 +26,52 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
+async def check_card(page):
+    async def ready():
+        await page.wait_for_function("""() => {
+            const img=document.querySelector('#card-image');
+            return !img.hidden && img.complete && img.naturalWidth===1080 && img.naturalHeight===1440;
+        }""")
+        assert await page.is_enabled('#card-portrait')
+        assert await page.get_attribute('#card-image','src') == await page.get_attribute('#card-save','href')
+
+    await page.tap('#card-quick')
+    await ready()
+    assert not await page.is_checked('#card-portrait')
+    assert '不含肖像' in await page.inner_text('#card-status')
+    async with page.expect_download() as downloading:
+        await page.click('#card-save')
+    download = await downloading.value
+    assert download.suggested_filename == 'luobu-postcard.png'
+    await download.save_as(OUT / 'postcard.png')
+    data = (OUT / 'postcard.png').read_bytes()
+    assert data[:8] == bytes.fromhex('89504e470d0a1a0a') and len(data) > 50000
+    await page.evaluate("""() => {
+        const c=document.createElement('canvas');c.width=1080;c.height=1440;
+        const g=c.getContext('2d',{willReadFrequently:true});
+        window.cardPixels=()=>{
+            g.drawImage(document.querySelector('#card-image'),0,0);
+            return g.getImageData(552,848,480,352).data;
+        };
+        window.noPortrait=cardPixels();
+    }""")
+    await page.check('#card-portrait')
+    await ready()
+    assert await page.evaluate("cardPixels().some((v,i)=>v!==noPortrait[i])")
+    await page.uncheck('#card-portrait')
+    await ready()
+    assert await page.evaluate("cardPixels().every((v,i)=>v===noPortrait[i])")
+    await page.click('#card-close')
+    await page.wait_for_function("!document.querySelector('#card-save').hasAttribute('href')")
+    await page.click('#settings')
+    await page.fill('#pref-message','愿星光伴你')
+    await page.click('#card-create')
+    await ready()
+    await page.keyboard.press('Escape')
+    assert await page.is_visible('#settings-dialog')
+    await page.click('#settings-close')
+    assert await page.get_attribute('body','data-message') == '洛布辛苦啦'
+
 async def check_movie(page):
     # Exercise the entire six-act export with a real piano track.
     await page.click('#settings')
@@ -324,6 +370,8 @@ async def main() -> None:
                     a = await page.evaluate('window.__draws')
                     await page.wait_for_timeout(300)
                     assert await page.evaluate('window.__draws') == a, 'Reduced-motion idle must stop drawing'
+                if name == 'mobile' and not WEBKIT:
+                    await check_card(page)
                 if mobile:
                     await page.tap('#cinema-quick')
                     assert await page.locator('#cinema').is_visible()
@@ -604,6 +652,9 @@ async def main() -> None:
                     await page.wait_for_function("document.body.dataset.state==='idle'",timeout=30000)
                 if reduced == 'reduce':
                     # Re-select the original transparent portrait without replacing either source.
+                    await page.tap('#card-quick')
+                    await page.locator('#card-save').wait_for(state='visible')
+                    await page.click('#card-close')
                     await page.locator('#settings').click()
                     await page.locator('#pref-portraitPreset').select_option('cutout')
                     await page.locator('#pref-portraitCrop').select_option('full')
@@ -831,6 +882,9 @@ async def main() -> None:
                 assert await page.locator('#portrait-play').is_enabled()
                 # Both exact versioned image files are available offline and can be selected.
                 if name == 'mobile':
+                    await page.tap('#card-quick')
+                    await page.locator('#card-save').wait_for(state='visible')
+                    await page.click('#card-close')
                     await page.locator('#settings').click()
                     await page.locator('#pref-portraitPreset').select_option('cutout')
                     await page.locator('#settings-apply').click()
