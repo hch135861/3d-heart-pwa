@@ -1,4 +1,10 @@
-# 洛布辛苦啦 · V16.0
+# 洛布辛苦啦 · V17.0
+
+## V17.0 星尘曲面
+
+拖动爱心，可以从正面看到双瓣，从斜侧看到前后弧面交叠，从正侧看到两瓣之间的凹陷。爱心保留 50,000 颗粒子。约 74% 落在薄表层，余下分布在内部。截面沿横向连续变化，前后法线分别参与明暗、轮廓光与星芒计算。旋转、缩放和切换主题都不需要重新采样。
+
+曲面积分参考了 [Three.js MeshSurfaceSampler](https://github.com/mrdoob/three.js/blob/dev/examples/jsm/math/MeshSurfaceSampler.js) 的按面积采样思路，视角相关的明暗与粒径参考了 [Potree 点云着色器](https://github.com/potree/potree/blob/develop/src/materials/shaders/pointcloud.vs)。项目直接用参数曲面和切线生成粒子与法线，不加载模型、贴图或新的第三方库。
 
 [打开星光爱心](https://hch135861.github.io/3d-heart-pwa/luobu.html)。点首页「明信片」制作静态图片，点「星河微电影」观看六幕。想试不同的颜色和文字，可在「设置」里先预览再决定是否保存。
 
@@ -166,7 +172,7 @@
 
 ## 测试与发布
 
-`node tests/check-luobu.mjs` 检查 V16.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
+`node tests/check-luobu.mjs` 检查 V17.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
 
 浏览器回归：先安装 `playwright==1.57.0`，执行 `python -m playwright install chromium`，再运行 `python tests/luobu-browser.py`。测试桌面与移动尺寸、低动态模式、动画、暂停、主题切换、明信片下载和肖像切换、上下文丢失恢复、分享降级和离线重载；截图保存至 `test-results/`。可在当前测试进程中设置以下环境变量。浏览器模拟不等同于 iPhone Safari 真机验证。
 

@@ -14,6 +14,7 @@ import threading
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+HEART_ONLY = os.getenv('LUOBU_HEART_ONLY') == '1'
 MOVIE_ONLY = os.getenv('LUOBU_MOVIE_ONLY') == '1'
 WEBKIT = os.getenv('LUOBU_WEBKIT') == '1'
 PREVIEW_ONLY = WEBKIT or os.getenv('LUOBU_PREVIEW_ONLY') == '1'
@@ -25,6 +26,57 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.mjs': 'text/javascript', '.js': 'text/javascript'}
     def log_message(self, *_):
         pass
+
+async def check_depth(page):
+    # Use the production shader and the same camera, distance and pixel ratio
+    # for every view. Render selected angles, never a flat rotation of a PNG.
+    result = await page.evaluate("""async compare => {
+        const THREE = await import('./vendor/three.module.js');
+        const {createVisuals} = await import('./assets/luobu-scene.v17.0.mjs');
+        const builds = [createVisuals];
+        if(compare) builds.unshift((await import('./assets/luobu-scene.v14.0.mjs')).createVisuals);
+        const w=420,h=420, angles=[0,37,90];
+        const camera=new THREE.PerspectiveCamera(50,1,.1,100);
+        const renderer=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});
+        const sheet=document.createElement('canvas');
+        sheet.width=w*angles.length;sheet.height=h*builds.length;
+        const g=sheet.getContext('2d',{willReadFrequently:true}), stats=[];
+        try {
+            renderer.setSize(w,h,false);
+            for(const [row,build] of builds.entries()){
+                const {scene,heart,heartU}=build(renderer,.269);
+                for(const child of scene.children) child.visible=child===heart;
+                heartU.uTime.value=1.6;
+                for(const [col,angle] of angles.entries()){
+                    const yaw=angle*Math.PI/180;
+                    camera.position.set(12*Math.sin(yaw),1.5,12*Math.cos(yaw));
+                    camera.lookAt(0,.3,0);
+                    renderer.render(scene,camera);
+                    g.drawImage(renderer.domElement,w*col,h*row);
+                    const pixels=g.getImageData(w*col,h*row,w,h).data;
+                    let left=w,right=0,top=h,bottom=0,lit=0,clipped=0;
+                    for(let i=0;i<pixels.length;i+=4){
+                        const max=Math.max(pixels[i],pixels[i+1],pixels[i+2]);
+                        if(max<42)continue;
+                        const x=i/4%w,y=Math.floor(i/4/w);
+                        left=Math.min(left,x);right=Math.max(right,x);
+                        top=Math.min(top,y);bottom=Math.max(bottom,y);
+                        lit++;
+                        if(Math.min(pixels[i],pixels[i+1],pixels[i+2])>=250)clipped++;
+                    }
+                    if(row===builds.length-1)stats.push({angle,width:right-left,height:bottom-top,lit,clipped});
+                }
+            }
+            return {stats,image:sheet.toDataURL()};
+        } finally {renderer.dispose();renderer.forceContextLoss();}
+    }""", HEART_ONLY)
+    (OUT / 'heart-angles.png').write_bytes(base64.b64decode(result['image'].split(',')[1]))
+    front,oblique,side=result['stats']
+    assert front['width']>300 and front['height']>265, result['stats']
+    assert .42<side['width']/front['width']<.68, result['stats']
+    assert side['width']<oblique['width']<front['width'], result['stats']
+    assert all(s['lit']>4000 and s['clipped']<s['lit']*.08 for s in result['stats']), result['stats']
+    return result['stats']
 
 async def check_card(page):
     async def ready():
@@ -165,9 +217,9 @@ async def main() -> None:
                 ('mobile', 390, 844, 'no-preference', True),
                 ('reduced', 390, 844, 'reduce', True),
             ]:
-                if MOVIE_ONLY and name != 'desktop':
+                if (MOVIE_ONLY or HEART_ONLY) and name != 'desktop':
                     continue
-                if not MOVIE_ONLY and PREVIEW_ONLY and name != 'mobile':
+                if not (MOVIE_ONLY or HEART_ONLY) and PREVIEW_ONLY and name != 'mobile':
                     continue
                 context = await browser.new_context(viewport={'width': width, 'height': height},
                     device_scale_factor=1, is_mobile=mobile, has_touch=mobile, reduced_motion=reduced)
@@ -192,6 +244,14 @@ async def main() -> None:
                     await page.wait_for_function("document.body.dataset.ready === 'true' || !document.querySelector('#retry').hidden")
                     assert await page.locator('#retry').is_hidden(), (await page.inner_text('#load-message'),errors)
                 await page.wait_for_function("document.body.dataset.ready === 'true'", timeout=60000)
+                if HEART_ONLY:
+                    await page.locator('#loading').wait_for(state='hidden')
+                    await page.click('#pause')
+                    stats = await check_depth(page)
+                    assert not errors, errors
+                    reports.append({'case':'3D heart','result':'PASS','views':stats})
+                    await context.close()
+                    continue
                 if MOVIE_ONLY:
                     await check_movie(page)
                     assert not errors, errors
@@ -247,11 +307,12 @@ async def main() -> None:
                     await page.click('#pause')
                 await page.click('[data-palette="classic"]')
                 if reduced == 'reduce':
+                    await check_depth(page)
                     # Render the real ambient layer in isolation and inspect GPU pixels.
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v14.0.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v17.0.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -907,7 +968,7 @@ async def main() -> None:
             await browser.close()
     finally:
         server.shutdown()
-        report_file = 'movie-results.json' if MOVIE_ONLY else ('preview-results.json' if PREVIEW_ONLY else 'results.json')
+        report_file = 'heart-results.json' if HEART_ONLY else 'movie-results.json' if MOVIE_ONLY else ('preview-results.json' if PREVIEW_ONLY else 'results.json')
         (OUT / report_file).write_text(json.dumps(reports, ensure_ascii=False, indent=2))
     print(json.dumps(reports, ensure_ascii=False, indent=2))
 
