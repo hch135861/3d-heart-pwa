@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import {heartVolume} from '../assets/luobu-volume.v17.0.mjs';
+import {heartVolume,depthHull} from '../assets/luobu-volume.v21.0.mjs';
 import {randomStream} from '../assets/luobu-stardust.v13.0.mjs';
 
+const hull=depthHull();
+assert.ok(hull.position.every(Number.isFinite));
+assert.ok(hull.index.length%3===0 && hull.index.every(i=>i<hull.position.length/3));
+assert.ok(hull.position.length/3<6000 && hull.index.length>30000);
 const count=50000;
 const data=heartVolume(count,randomStream(211));
 const repeat=heartVolume(count,randomStream(211));
@@ -40,7 +44,7 @@ assert.ok(depth.every(row=>row.length>20));
 assert.ok(Math.abs(median(depth[0])-median(depth[1]))<.5);
 console.log('PASS: symmetric 3D shell, unit normals, hollow notch, continuous depth, repeatable samples');
 
-const {BEAT_PERIOD,pulseAt,followAngle}=await import('../assets/luobu-motion.v18.0.mjs');
+const {BEAT_PERIOD,pulseAt,followAngle}=await import('../assets/luobu-motion.v21.0.mjs');
 for(const d of [0,.3,.6,1]){
     assert.equal(pulseAt(0,d),pulseAt(BEAT_PERIOD,d));
     assert.ok(pulseAt(.23+.2*d,d)>.98);

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v18.0.mjs';
+import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v21.0.mjs';
 assert.equal(Object.keys(THEMES).length,5);
 assert.deepEqual(normalizePreferences(null),DEFAULTS);
 assert.deepEqual(normalizePreferences({theme:'__proto__',motion:'full',quality:'bad',speed:9,hold:0,ambient:NaN,loop:'true'}),DEFAULTS);
@@ -24,6 +24,8 @@ assert.deepEqual(loadPreferences(blocked),DEFAULTS);assert.equal(savePreferences
 
 assert.equal(DEFAULTS.sound,false);
 assert.equal(DEFAULTS.comets,true);
+assert.equal(DEFAULTS.optics,'glow');
+for(const optics of ['clear','depth','glow'])assert.equal(normalizePreferences({optics}).optics,optics);
 assert.equal(DEFAULTS.turn,'sway');
 const spin=normalizePreferences({turn:'orbit',comets:false,rotate:true,theme:'gold'});
 assert.equal(savePreferences(storage,spin),true);

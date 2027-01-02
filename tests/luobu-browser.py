@@ -14,8 +14,9 @@ import threading
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+LIGHT_ONLY = os.getenv('LUOBU_LIGHT_ONLY')=='1'
 LIVE_ONLY = os.getenv('LUOBU_LIVE_ONLY') == '1'
-MOON_ONLY = os.getenv('LUOBU_MOON_ONLY') == '1' or LIVE_ONLY
+MOON_ONLY = os.getenv('LUOBU_MOON_ONLY') == '1' or LIVE_ONLY or LIGHT_ONLY
 HEART_ONLY = os.getenv('LUOBU_HEART_ONLY') == '1'
 MOVIE_ONLY = os.getenv('LUOBU_MOVIE_ONLY') == '1'
 WEBKIT = os.getenv('LUOBU_WEBKIT') == '1'
@@ -34,7 +35,7 @@ async def check_depth(page):
     # for every view. Render selected angles, never a flat rotation of a PNG.
     result = await page.evaluate("""async compare => {
         const THREE = await import('./vendor/three.module.js');
-        const {createVisuals} = await import('./assets/luobu-scene.v18.0.mjs');
+        const {createVisuals} = await import('./assets/luobu-scene.v21.0.mjs');
         const builds = [createVisuals];
         if(compare) builds.unshift((await import('./assets/luobu-scene.v14.0.mjs')).createVisuals);
         const w=420,h=420, angles=[0,37,90];
@@ -80,11 +81,94 @@ async def check_depth(page):
     assert all(s['lit']>4000 and s['clipped']<s['lit']*.08 for s in result['stats']), result['stats']
     return result['stats']
 
+async def check_optics(page):
+    result=await page.evaluate("""async benchmark=>{
+        const measured=[];
+        const THREE=await import('./vendor/three.module.js');
+        const {createVisuals}=await import('./assets/luobu-scene.v21.0.mjs');
+        const {createOptics}=await import('./assets/luobu-optics.v21.0.mjs');
+        const {createComets}=await import('./assets/luobu-motion.v21.0.mjs');
+        const width=400,height=400;
+        const film=document.createElement('canvas');
+        film.width=3*width;film.height=3*height;
+        const ctx=film.getContext('2d',{willReadFrequently:true});
+        const modes=['clear','depth','glow'];
+        const renderer=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});
+        renderer.setSize(width,height,false);
+        const camera=new THREE.PerspectiveCamera(50,1,.1,100);
+        const visuals=createVisuals(renderer,.274);
+        const {scene,heart,heartU}=visuals;
+        for(const child of scene.children)child.visible=child===heart;
+        const comets=createComets(THREE,heart,heartU);
+        const optics=createOptics(renderer,visuals,camera);
+        const stats=[];
+        try{
+            for(const [row,angle] of [0,.68,1.36].entries()){
+                camera.position.set(12*Math.sin(angle),1.5,12*Math.cos(angle));
+                camera.lookAt(0,.3,0);
+                heartU.uTime.value=1.55;
+                comets(.8+row,1,false);
+                const energies=[];
+                for(const [col,mode] of modes.entries()){
+                    const actual=optics.draw(mode,1);
+                    if(actual!==mode || renderer.getRenderTarget()!==null)throw Error('Optics: '+actual+' vs '+mode);
+                    ctx.drawImage(renderer.domElement,col*width,row*height);
+                    const p=ctx.getImageData(col*width,row*height,width,height).data;
+                    let light=0,white=0,dark=0;
+                    for(let i=0;i<p.length;i+=4){
+                        light+=p[i]+p[i+1]+p[i+2];
+                        if(Math.min(p[i],p[i+1],p[i+2])>249)white++;
+                        if(Math.max(p[i],p[i+1],p[i+2])<22)dark++;
+                    }
+                    energies.push({light,white,dark,corner:p[2]});
+                }
+                stats.push(energies);
+            }
+                // Force a pixel readback to include GPU completion. Compare
+                // medians within a single context, not hardware promises.
+                if(benchmark){
+                    const gl=renderer.getContext(), pixel=new Uint8Array(4);
+                    for(const [w,h] of [[390,844],[1280,800]]){
+                        renderer.setSize(w,h,false);
+                        camera.aspect=w/h;camera.updateProjectionMatrix();
+                        camera.position.set(4,1.5,11.3);camera.lookAt(0,.3,0);
+                        heartU.uHeartScale.value=w<h?.14:.236;
+                        const samples=[];
+                        for(const mode of modes){
+                            const read=[];
+                            for(let i=0;i<11;i++){
+                                const time=performance.now();
+                                heartU.uTime.value=i*.05;
+                                optics.draw(mode,1);
+                                gl.readPixels(w>>1,h>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+                                if(i>=2)read.push(performance.now()-time);
+                            }
+                            samples.push([mode,Math.round(10*read.sort((a,b)=>a-b)[4])/10]);
+                        }
+                        measured.push([w,h,samples]);
+                    }
+                }
+            renderer.setPixelRatio(1.5);renderer.setSize(360,500,false);
+            optics.draw('glow',1);
+            const released=optics.draw('clear',1)==='clear'&&heartU.heartDepth.value===null;
+            const silent=optics.draw('glow',0)==='clear';
+            return {image:film.toDataURL(),stats,released,silent,measured,code:renderer.getContext().getError()};
+        } finally { optics.release(); renderer.dispose(); renderer.forceContextLoss(); }
+    }""",os.getenv('LUOBU_BENCHMARK') == '1')
+    if result['measured']:
+        print('GPU timings (ms):',result['measured'],flush=True)
+    (OUT / 'heart-optics.png').write_bytes(base64.b64decode(result.pop('image').split(',')[1]))
+    assert result['code']==0 and result['released'] and result['silent'], result
+    for clear,depth,glow in result['stats']:
+        assert depth['light'] < clear['light'] and depth['light'] < glow['light'], result
+        assert abs(clear['corner']-glow['corner'])<=2 and glow['white']<1500, result
+    return result['stats']
+
 async def check_motion(page):
     result=await page.evaluate("""async()=>{
         const THREE=await import('./vendor/three.module.js');
-        const {createVisuals}=await import('./assets/luobu-scene.v18.0.mjs');
-        const {createComets,BEAT_PERIOD}=await import('./assets/luobu-motion.v18.0.mjs');
+        const {createVisuals}=await import('./assets/luobu-scene.v21.0.mjs');
+        const {createComets,BEAT_PERIOD}=await import('./assets/luobu-motion.v21.0.mjs');
         const r=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});
         const side=352, sheet=document.createElement('canvas');
         sheet.width=4*side; sheet.height=2*side;
@@ -224,9 +308,59 @@ async def check_moon(page):
     await page.select_option('#cinema-program','stars')
     await page.click('#settings-close')
 
+async def check_highlights(page):
+    result=await page.evaluate("""async () => {
+        const before=await import('./assets/luobu-cinema.v20.0.mjs');
+        const after=await import('./assets/luobu-cinema.v21.0.mjs');
+        const raster={rgba:new Uint8Array(32*32*4).fill(220),width:32,height:32};
+        const width=304,height=304;
+        const times=[19.65,20.02,20.28,20.84,21.26,21.89,22.33,22.91,23.63,24.12];
+        const sheet=document.createElement('canvas'),sample=document.createElement('canvas');
+        sample.width=width;sample.height=height;
+        sheet.width=width*5;sheet.height=height*2;
+        const view=sheet.getContext('2d'),g=sample.getContext('2d',{willReadFrequently:true});
+        const stats=[];
+        for(const theme of ['classic','rose','gold','aurora','moon']){
+            const prefs={theme,message:'星光',portraitCrop:'full'};
+            const sum=[];
+            for(const [row,build] of [before,after].entries()){
+                const draw=build.makeShow(sample,raster,prefs,50000,build.SHOWS.moon);
+                const readings={white:0,peak:0,low:0,total:0,brightest:0};
+                for(const [i,t] of times.entries()){
+                    draw(t);
+                    if(theme==='classic' && [1,3,5,6,8].includes(i)){
+                        view.drawImage(sample,[1,3,5,6,8].indexOf(i)*width,row*height);
+                    }
+                    const pixels=g.getImageData(0,0,width,height).data;
+                    let light=0;
+                    for(let j=0;j<pixels.length;j+=4){
+                        const r=pixels[j], green=pixels[j+1], b=pixels[j+2];
+                        const peak=Math.max(r,green,b);
+                        readings.white+=Math.min(r,green,b)>=235?1:0;
+                        readings.peak+=peak>=250?1:0;
+                        readings.low+=peak<65?peak:0;
+                        light+=r+green+b;
+                    }
+                    readings.total+=light;
+                    readings.brightest=Math.max(readings.brightest,light);
+                }
+                sum.push(readings);
+            }
+            stats.push([theme,...sum]);
+        }
+        return {image:sheet.toDataURL(),stats};
+    }""")
+    (OUT / 'moon-exposure.png').write_bytes(base64.b64decode(result.pop('image').split(',')[1]))
+    for theme,old,new in result['stats']:
+        print(theme, 'white',old['white'],new['white'],'peak',old['peak'],new['peak'],
+              'energy ratio',round(new['total']/old['total'],3),flush=True)
+        assert new['white']<old['white']*.15 and new['peak']<old['peak']*.1, (theme,old,new)
+        assert .7<new['total']/old['total']<1 and new['low']>=old['low']*.98, (theme,old,new)
+    return result['stats']
+
 async def render_moon(page):
     result=await page.evaluate("""async()=>{
-        const {makeShow,SHOWS}=await import('./assets/luobu-cinema.v20.0.mjs');
+        const {makeShow,SHOWS}=await import('./assets/luobu-cinema.v21.0.mjs');
         const c=document.createElement('canvas'), sheet=document.createElement('canvas');
         const w=440,h=440;
         c.width=w;c.height=h;
@@ -427,6 +561,13 @@ async def main() -> None:
                     await page.wait_for_function("document.body.dataset.ready === 'true' || !document.querySelector('#retry').hidden")
                     assert await page.locator('#retry').is_hidden(), (await page.inner_text('#load-message'),errors)
                 await page.wait_for_function("document.body.dataset.ready === 'true'", timeout=60000)
+                if LIGHT_ONLY:
+                    await page.click('#pause')
+                    await check_highlights(page)
+                    assert not errors, errors
+                    reports.append({'case':'Heart highlight rolloff','result':'PASS'})
+                    await context.close()
+                    continue
                 if LIVE_ONLY:
                     stats=await check_realtime(page)
                     assert not errors, errors
@@ -447,8 +588,9 @@ async def main() -> None:
                     await page.click('#pause')
                     stats = await check_depth(page)
                     motion = await check_motion(page)
+                    optics = await check_optics(page)
                     assert not errors, errors
-                    reports.append({'case':'3D heart','result':'PASS','views':stats,'motion':motion})
+                    reports.append({'case':'3D heart','result':'PASS','views':stats,'motion':motion,'optics':optics})
                     await context.close()
                     continue
                 if MOVIE_ONLY:
@@ -476,6 +618,7 @@ async def main() -> None:
                 assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')===null")
                 await page.locator('#loading').wait_for(state='hidden')
                 await page.screenshot(path=str(OUT / f'{name}-heart.png'))
+                assert await page.get_attribute('body','data-optics')=='glow'
                 assert await page.get_attribute('body','data-turn') == ('off' if reduced=='reduce' else 'sway')
                 assert await page.get_attribute('body','data-comets') == str(reduced!='reduce').lower()
                 assert await page.locator('#palette button').count() == 5
@@ -490,7 +633,29 @@ async def main() -> None:
                     assert await page.get_attribute('#palette [aria-pressed=true]','data-palette') == theme
                     assert await page.get_attribute('#pause','aria-pressed') == 'true'
                 if name == 'mobile':
-                    await page.screenshot(path=str(OUT / 'mobile-rose.png'))
+                    # A visible selection may precede the composited WebGL
+                    # frame on WebKit. Read the presented canvas, not the DOM.
+                    deadline=asyncio.get_running_loop().time()+2
+                    while True:
+                        await page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))")
+                        shot=await page.screenshot(path=str(OUT / 'mobile-rose.png'))
+                        rgb=await page.evaluate("""async url=>{
+                            const img=new Image(); img.src=url; await img.decode();
+                            const c=document.createElement('canvas');c.width=c.height=120;
+                            const g=c.getContext('2d');
+                            g.drawImage(img,0,img.height*.31,img.width,img.height*.33,0,0,120,120);
+                            const d=g.getImageData(0,0,120,120).data;
+                            let n=0,r=0,g1=0,b=0;
+                            for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])>80){
+                                n++;r+=d[i];g1+=d[i+1];b+=d[i+2];
+                            }
+                            return [n,r,g1,b];
+                        }""",'data:image/png;base64,'+base64.b64encode(shot).decode())
+                        n,r,g,b=rgb
+                        if n>350 and r>g*1.35 and b>g*1.09: break
+                        if asyncio.get_running_loop().time()>deadline: break
+                    assert not errors, errors
+                    assert n>350 and r>g*1.35 and b>g*1.09, ('rose not presented',rgb)
                     await page.reload()
                     await page.wait_for_function("document.body.dataset.ready === 'true'")
                     assert await page.get_attribute('#palette [aria-pressed=true]','data-palette') == 'rose'
@@ -510,11 +675,12 @@ async def main() -> None:
                 if reduced == 'reduce':
                     await check_depth(page)
                     await check_motion(page)
+                    await check_optics(page)
                     # Render the real ambient layer in isolation and inspect GPU pixels.
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v18.0.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v21.0.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -824,6 +990,7 @@ async def main() -> None:
                 await page.locator('#pref-choreography').select_option('classic')
                 await page.locator('#pref-theme').select_option('gold')
                 await page.locator('#pref-message').fill('谢谢洛布')
+                await page.select_option('#pref-optics','depth')
                 await page.select_option('#pref-turn','orbit')
                 await page.uncheck('#pref-comets')
                 await page.locator('#pref-quality').select_option('eco')
@@ -838,6 +1005,7 @@ async def main() -> None:
                 assert await page.locator('body').get_attribute('data-theme') == 'gold'
                 assert await page.locator('body').get_attribute('data-message') == '谢谢洛布'
                 assert await page.locator('body').get_attribute('data-quality') == 'eco'
+                assert await page.get_attribute('body','data-optics')=='clear'
                 assert await page.locator('body').get_attribute('data-motion') == 'reduced'
                 await page.screenshot(path=str(OUT / f'{name}-studio.png'))
                 await page.locator('#enter-focus').click()
@@ -853,6 +1021,7 @@ async def main() -> None:
                 assert await page.locator('body').get_attribute('data-message') == '谢谢洛布'
                 await page.click('#settings')
                 assert await page.input_value('#pref-turn') == 'orbit'
+                assert await page.input_value('#pref-optics') == 'depth'
                 assert not await page.is_checked('#pref-comets')
                 await page.click('#settings-close')
                 await page.locator('#replay').click()
@@ -1054,7 +1223,7 @@ async def main() -> None:
                     assert not await page.locator('#anniversary-badge').is_visible()
                     # A glyph mask may use a font, but the visible canvas must draw particles.
                     particle_stats = await page.evaluate("""async () => {
-                        const {makeShow}=await import('./assets/luobu-cinema.v20.0.mjs');
+                        const {makeShow}=await import('./assets/luobu-cinema.v21.0.mjs');
                         const c=document.createElement('canvas');c.width=390;c.height=720;
                         const ctx=c.getContext('2d',{willReadFrequently:true});
                         const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};
@@ -1195,7 +1364,7 @@ async def main() -> None:
             await browser.close()
     finally:
         server.shutdown()
-        report_file = 'realtime-results.json' if LIVE_ONLY else 'moon-results.json' if MOON_ONLY else 'heart-results.json' if HEART_ONLY else 'movie-results.json' if MOVIE_ONLY else ('preview-results.json' if PREVIEW_ONLY else 'results.json')
+        report_file = 'light-results.json' if LIGHT_ONLY else 'realtime-results.json' if LIVE_ONLY else 'moon-results.json' if MOON_ONLY else 'heart-results.json' if HEART_ONLY else 'movie-results.json' if MOVIE_ONLY else ('preview-results.json' if PREVIEW_ONLY else 'results.json')
         (OUT / report_file).write_text(json.dumps(reports, ensure_ascii=False, indent=2))
     print(json.dumps(reports, ensure_ascii=False, indent=2))
 

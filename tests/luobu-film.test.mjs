@@ -30,7 +30,7 @@ rec.finish();assert.equal(status,'ready');assert.equal(result.e,'webm');assert.e
 result=null;rec.start(source,0);rec.cancel();assert.equal(status,'idle');assert.equal(result,null);assert.equal(stops,2);
 const unavailable=createFilmRecorder({env:{},createCanvas:makeCanvas,onStatus:s=>status=s});assert.equal(unavailable.start(source,0),false);assert.equal(status,'idle');
 
-const {budget,chapter,SHOWS}=await import('../assets/luobu-cinema.v20.0.mjs');
+const {budget,chapter,SHOWS}=await import('../assets/luobu-cinema.v21.0.mjs');
 for(const [name,expected] of [['stars',18],['moon',32]]){
  const {cuts,titles,labels,highlights,heart,music}=SHOWS[name];
  assert.equal(cuts.at(-1),expected);

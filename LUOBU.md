@@ -1,4 +1,11 @@
-# 洛布辛苦啦 · V20.0
+# 洛布辛苦啦 · V21.0
+
+## V21.0 层光与心动
+
+- 「月海来信」第六幕的心尖和双瓣中央容易在聚合时过亮。现在先累积粒子颜色，再平滑压低亮部。保护范围从双星交会开始，到粒子散向肖像时结束。预览、留影和成片使用相同的处理，人物原色和寄语不参与。
+- 「设置 → 动画与性能 → 爱心光影」提供三种效果。电影柔光在高亮星点周围铺一层光晕。立体星尘根据前后表面距离让背面的星点变暗。通透星尘保留原有叠光，节能模式也使用这条路径。画布超过 320 万像素时，电影柔光切换为立体星尘。设置顶部显示实际生效的光影。
+- 三维深度只用于判断前后遮挡，屏幕上仍是五万颗粒子。柔光参考 [Three.js 亮度筛选](https://github.com/mrdoob/three.js/blob/dev/examples/jsm/shaders/LuminosityHighPassShader.js) 和 [postprocessing 的 BloomEffect](https://github.com/pmndrs/postprocessing/blob/main/src/effects/BloomEffect.js)。实际实现采用两个缩小的光晕层，保留原图细节。
+- 暂停或静谧时，切换主题后补画一次静帧，解决 WebKit 可能停留在上一个颜色的问题。
 
 [打开星光剧场](https://hch135861.github.io/3d-heart-pwa/luobu.html)。点「月海来信」观看 32 秒八幕，点「星河微电影」观看原有 18 秒六幕。两个入口都使用你的当前主题、寄语和肖像。
 
@@ -202,7 +209,7 @@
 
 ## 测试与发布
 
-`node tests/check-luobu.mjs` 检查 V20.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
+`node tests/check-luobu.mjs` 检查 V21.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
 
 浏览器回归：先安装 `playwright==1.57.0`，执行 `python -m playwright install chromium`，再运行 `python tests/luobu-browser.py`。测试桌面与移动尺寸、低动态模式、动画、暂停、主题切换、明信片下载和肖像切换、上下文丢失恢复、分享降级和离线重载；截图保存至 `test-results/`。可在当前测试进程中设置以下环境变量。浏览器模拟不等同于 iPhone Safari 真机验证。
 
@@ -211,11 +218,12 @@
 | `LUOBU_HEART_ONLY=1` | 用同一台相机对比 V16 和当前曲面，检查正面、斜侧、侧面、双跳宽度、周期接缝及星轨 |
 | `LUOBU_PREVIEW_ONLY=1` | 仅检查 Chromium 手机尺寸预览、章节、拖动、横竖屏和下载 |
 | `LUOBU_WEBKIT=1` | 运行同一套预览检查，需另有 Playwright WebKit |
+| `LUOBU_LIGHT_ONLY=1` | 对比五个主题、十个时刻的暗部与高光，输出第六幕对比图 |
 | `LUOBU_MOON_ONLY=1` | 查看八幕定格、跳转、音频开关和小屏布局 |
 | `LUOBU_LIVE_ONLY=1` | 完整实时录制 32 秒的月海来信，检查最后一幕和两个轨道时长 |
 | `LUOBU_MOVIE_ONLY=1` | 仅测逐帧导出、音轨解码与实时录制取消。加 `LUOBU_PROGRAM=moon` 可单测八幕 |
 | `LUOBU_WEBM_ONLY=1` | 配合成片测试，模拟不支持 AVC 的浏览器并验证 VP8 和 Opus |
 | `LUOBU_SAVE_PREVIEW=1` | 将测试成片留在本地的 `test-results/` |
-| `LUOBU_BENCHMARK=1` | 在手机预览中比较 V13 与 V19 的固定场景绘制耗时 |
+| `LUOBU_BENCHMARK=1` | 在手机预览中比较 V13 与 V19 的固定场景绘制耗时。配合 LUOBU_HEART_ONLY 时测三种光影的绘制和回读耗时 |
 
 推送 `main` 后沿用已有 `Deploy GitHub Pages` 工作流发布；`Check Luobu Heart` 提供独立回归检查。保留历史版本化资源文件，避免已打开的旧页面缺少资源。
