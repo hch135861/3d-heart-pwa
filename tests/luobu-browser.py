@@ -286,8 +286,24 @@ async def check_moon(page):
         assert await page.get_attribute('#cinema','data-act') == str(i+1)
         assert await page.inner_text('#cinema-chapters [aria-current=step]')==label
         if i==2 and MOON_ONLY:
-            for w,h in [(320,568),(390,844),(844,390),(390,844)]:
+            for w,h in [(320,568),(390,844),(844,390),(768,1024),(390,844)]:
                 await page.set_viewport_size({'width':w,'height':h})
+                try:
+                    await page.wait_for_function("""([w,h])=>{
+                        const c=document.querySelector('#cinema canvas'),r=c.getBoundingClientRect();
+                        return Math.abs(r.width-innerWidth)<.5 && Math.abs(r.height-innerHeight)<.5 && Math.abs(r.top)<.5 &&
+                            Math.abs((c.width/c.height)/(w/h)-1)<.008;
+                    }""",arg=[w,h],timeout=6000)
+                except Exception:
+                    print('viewport mismatch',w,h,await page.evaluate("""()=>{
+                        const c=document.querySelector('#cinema canvas');
+                        return {view:[innerWidth,innerHeight],actual:[c.width,c.height],
+                            box:c.getBoundingClientRect().toJSON(),ratio:devicePixelRatio,
+                            visual:[visualViewport.width,visualViewport.height]};
+                    }"""),flush=True)
+                    raise
+                assert await page.input_value('#cinema-seek')=='9.85'
+                assert await page.get_attribute('#cinema','data-paused')=='true'
                 assert await page.evaluate("""() => {
                     const buttons=[...document.querySelectorAll('#cinema button:not([hidden])')];
                     const rects=buttons.map(b=>b.getBoundingClientRect());
@@ -295,8 +311,40 @@ async def check_moon(page):
                         r.left>=0&&r.right<=innerWidth&&rects.every((s,j)=>i===j||r.right<=s.x||s.right<=r.x||
                             r.bottom<=s.top||s.bottom<=r.top));
                 }"""),(w,h)
-                if w==390:
-                    await page.screenshot(path=OUT/'moon-player.png')
+                if w in (390,844):
+                    await page.screenshot(path=OUT/f'moon-player-{w}.png')
+        if i==5 and not audio['quiet']:
+            await page.click('#cinema-expand')
+            assert await page.get_attribute('#cinema','data-clean')=='true'
+            assert not await page.is_visible('#playback')
+            if MOON_ONLY:
+                print('Presentation:',await page.evaluate("""() => ({
+                    native:!!(document.fullscreenElement||document.webkitFullscreenElement),
+                    size:[innerWidth,innerHeight],active:document.querySelector('#cinema').open
+                })"""),flush=True)
+                await page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))")
+                assert await page.evaluate("""() => {
+                    const full=document.fullscreenElement||document.webkitFullscreenElement;
+                    const canvas=document.querySelector('#cinema canvas');
+                    return (!full||full.contains(canvas)) && document.elementFromPoint(innerWidth/2,innerHeight/2)===canvas;
+                }"""),'The movie must remain in front of the home screen'
+                snap=await page.screenshot(path=OUT/'moon-heart-full.png')
+                assert await page.evaluate("""async url=>{
+                    const image=new Image(); image.src=url; await image.decode();
+                    const c=document.createElement('canvas');c.width=100;c.height=100;
+                    const g=c.getContext('2d');
+                    g.drawImage(image,0,image.height*.32,image.width,image.height*.32,0,0,100,100);
+                    const d=g.getImageData(0,0,100,100).data;
+                    let count=0;
+                    for(let k=0;k<d.length;k+=4)if(d[k+2]>120)count++;
+                    return count>700;
+                }""",'data:image/png;base64,'+base64.b64encode(snap).decode()), 'Fullscreen heart not painted'
+            await page.tap('#cinema canvas')
+            assert await page.is_visible('#playback')
+            if await page.get_attribute('#cinema-expand','aria-pressed')=='true':
+                await page.click('#cinema-expand')
+                await page.wait_for_function("!document.fullscreenElement&&!document.webkitFullscreenElement")
+            assert await page.input_value('#cinema-seek')=='21.89'
     await page.keyboard.press('ArrowRight')
     assert await page.get_attribute('#cinema','data-act')=='1'
     await page.click('#cinema-close')
@@ -311,7 +359,7 @@ async def check_moon(page):
 async def check_highlights(page):
     result=await page.evaluate("""async () => {
         const before=await import('./assets/luobu-cinema.v20.0.mjs');
-        const after=await import('./assets/luobu-cinema.v21.0.mjs');
+        const after=await import('./assets/luobu-cinema.v22.0.mjs');
         const raster={rgba:new Uint8Array(32*32*4).fill(220),width:32,height:32};
         const width=304,height=304;
         const times=[19.65,20.02,20.28,20.84,21.26,21.89,22.33,22.91,23.63,24.12];
@@ -360,7 +408,7 @@ async def check_highlights(page):
 
 async def render_moon(page):
     result=await page.evaluate("""async()=>{
-        const {makeShow,SHOWS}=await import('./assets/luobu-cinema.v21.0.mjs');
+        const {makeShow,SHOWS}=await import('./assets/luobu-cinema.v22.0.mjs');
         const c=document.createElement('canvas'), sheet=document.createElement('canvas');
         const w=440,h=440;
         c.width=w;c.height=h;
@@ -1223,7 +1271,7 @@ async def main() -> None:
                     assert not await page.locator('#anniversary-badge').is_visible()
                     # A glyph mask may use a font, but the visible canvas must draw particles.
                     particle_stats = await page.evaluate("""async () => {
-                        const {makeShow}=await import('./assets/luobu-cinema.v21.0.mjs');
+                        const {makeShow}=await import('./assets/luobu-cinema.v22.0.mjs');
                         const c=document.createElement('canvas');c.width=390;c.height=720;
                         const ctx=c.getContext('2d',{willReadFrequently:true});
                         const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};

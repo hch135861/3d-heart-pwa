@@ -1,0 +1,73 @@
+/* Two premieres, one local card maker. Keep 44px touch heights. */
+#moon-quick {
+    display:flex; align-items:center; justify-content:center; pointer-events:auto;
+    min-height:44px; padding:0 16px; gap:8px; font-size:14px;
+    color:#ddf9ff; border:1px solid #addbfe60; border-radius:32px;
+    background:linear-gradient(115deg,#1f384dce,#232345d4);
+    box-shadow:0 0 22px #7bdfff19;
+}
+#moon-quick svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6 }
+#moon-quick small { color:#bce0ff; font-size:11px; letter-spacing:.6px }
+#moon-quick:disabled, body[data-motion=reduced] #moon-quick small { display:none }
+#cinema .bar #cinema-sound { display:grid; place-items:center; width:44px; height:44px; padding:0 }
+#cinema-sound svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; fill:none }
+#cinema-sound[aria-pressed=false] .wave, #cinema-sound[aria-pressed=true] .mute { display:none }
+#cinema .bar #cinema-sound[aria-pressed=true] { background:var(--accent); color:#241128 }
+#cinema .bar { gap:6px }
+#cinema-stage { position:absolute; inset:0; width:100%; height:100%; background:#050410; overflow:hidden; outline:0 }
+/* Float the controls over the preview, without altering the framing
+   when the viewer taps to hide or show them. */
+#cinema[data-mode=preview][data-clean=false] canvas { top:0; width:100%; height:100% }
+#cinema[data-mode=preview] canvas { object-fit:contain }
+#cinema[data-mode=preview] #playback {
+    background:linear-gradient(140deg,#121325da,#18162ac9);
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+}
+#cinema .bar #cinema-expand {
+    display:grid; place-items:center; flex:0 0 44px; min-width:44px; height:44px; padding:0;
+}
+#cinema-expand svg { width:19px;height:19px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;fill:none }
+#cinema-expand[aria-pressed=true] .expand, #cinema-expand[aria-pressed=false] .shrink { display:none }
+#cinema-status { min-width:0; line-height:1.45; text-shadow:0 1px 4px #050218, 0 0 9px #030017 }
+@media(max-width:355px) {
+    #cinema[data-mode=preview] .bar { gap:3px }
+    #cinema[data-mode=preview] .bar button { padding-inline:7px; min-width:44px; white-space:nowrap }
+}
+@media(orientation:landscape) and (max-height:560px) {
+    #cinema[data-mode=preview] #playback { bottom:max(6px,env(safe-area-inset-bottom)) }
+}
+@media(max-width:420px) {
+    #cinema .bar { left:8px;right:8px;gap:4px;font-size:12px }
+    #cinema .bar button { font-size:13px; padding-inline:10px }
+}
+#cinema-track { font-size:13px }
+#cinema[data-program=moon] { --accent:#b4e6ff; --panel:#0a152bf2; --line:#acd9ff3b }
+#cinema[data-program=moon] #cinema-chapters { grid-template-columns:repeat(8,minmax(0,1fr)) }
+#cinema[data-program=moon] #cinema-chapters [aria-current=step] { background:#21466a; box-shadow:inset 0 0 0 1px #a5e3ff61 }
+@media(max-width:885px) {
+    .showcase { top:calc(var(--top-edge) + 65px) }
+}
+@media(max-width:480px), (orientation:landscape) and (max-height:560px) {
+    .showcase { gap:6px }
+    .showcase :is(#moon-quick,#cinema-quick,#card-quick) { padding-inline:12px; gap:6px; font-size:13px; letter-spacing:.4px }
+    .showcase :is(#moon-quick,#cinema-quick) small { display:none }
+}
+@media(max-width:360px) {
+    .showcase { gap:4px }
+    .showcase :is(#moon-quick,#cinema-quick,#card-quick) { padding-inline:8px; gap:5px; font-size:12px }
+    #settings-dialog .premiere button { font-size:13px }
+}
+@media(max-width:405px) {
+    #cinema[data-program=moon] #cinema-chapters { grid-template-columns:repeat(4,minmax(0,1fr)) }
+}
+@media(orientation:landscape) and (max-height:560px) and (min-width:561px) {
+    .showcase { top:calc(var(--top-edge) + 4px); left:45% }
+}
+@media(orientation:landscape) and (max-height:560px) and (max-width:660px) {
+    .showcase :is(#cinema-quick,#moon-quick) { padding:0 9px; font-size:12px }
+    .showcase :is(#cinema-quick,#moon-quick) svg { display:none }
+}
+@media(orientation:landscape) and (min-width:620px) {
+    #cinema[data-program=moon] #playback { width:min(96%,910px); grid-template-columns:auto minmax(0,.75fr) auto minmax(355px,1.65fr); gap:5px }
+    #cinema[data-program=moon][data-quiet=true] #playback { grid-template-columns:1fr; width:min(82%,540px) }
+}

@@ -9,7 +9,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="洛布辛苦啦">
     <meta name="description" content="送给洛布的一颗心：五万颗星尘散开，汇成一句洛布辛苦啦。">
-    <meta name="app-version" content="21.0-luobu">
+    <meta name="app-version" content="22.0-luobu">
     <title>3D 爱心 · 洛布辛苦啦</title>
     <link rel="manifest" href="./luobu.webmanifest">
     <link rel="icon" href="./icons/icon-192.png" type="image/png">
@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="./assets/luobu-player.v13.0.css">
     <link rel="stylesheet" href="./assets/luobu-home.v15.0.css">
     <link rel="stylesheet" href="./assets/luobu-card.v16.0.css">
-    <link rel="stylesheet" href="./assets/luobu-programs.v20.0.css">
+    <link rel="stylesheet" href="./assets/luobu-programs.v22.0.css">
     <style>html,body{margin:0;background:#050510;color:#f9dcec} [hidden]{display:none!important}
     #settings-dialog .scenes { grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px }
     .scenes button { padding:8px 4px; border-radius:14px; font-size:14px }
@@ -45,7 +45,7 @@
     <button id="retry" type="button" hidden>重新加载</button>
 </div>
 <header id="topbar">
-    <div class="brand"><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21C9 18 2 13 2 7.8A5.5 5.5 0 0 1 12 5a5.5 5.5 0 0 1 10 2.8C22 13 15 18 12 21Z"/><path d="M1 13h7l2-4 3 7 2-4h8"/></svg>FOR 洛布</strong><small id="connection-status">V21.0 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
+    <div class="brand"><strong><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21C9 18 2 13 2 7.8A5.5 5.5 0 0 1 12 5a5.5 5.5 0 0 1 10 2.8C22 13 15 18 12 21Z"/><path d="M1 13h7l2-4 3 7 2-4h8"/></svg>FOR 洛布</strong><small id="connection-status">V22.0 · 星光准备中</small><small id="anniversary-badge" hidden></small><small id="chapter-label" hidden></small></div>
     <div class="utilities" aria-label="爱心设置、分享与安装">
         <button id="quick-focus" type="button" disabled aria-label="进入沉浸" title="进入沉浸"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="2"/></svg></button>
         <button id="settings" type="button" disabled aria-label="星光设置" title="星光设置"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="14" cy="17" r="2.5"/></svg></button>
@@ -169,9 +169,12 @@
  </div>
 </dialog>
 <dialog id="cinema" aria-label="星河永恒微电影" aria-describedby="cinema-instructions">
- <p class="sr-only" id="cinema-instructions">点击画面隐藏或显示控件。左右方向键切换章节，Esc 退出。</p>
+ <p class="sr-only" id="cinema-instructions">点击画面隐藏或显示控件，支持的浏览器可点右上方全屏按钮。左右方向键切换章节，Esc 退出。</p>
+ <div id="cinema-stage" tabindex="-1">
  <video id="cinema-video" hidden controls playsinline preload="metadata"></video>
- <div class="bar"><span id="cinema-status" role="status"></span><button type="button" id="cinema-sound" hidden aria-pressed="false" aria-label="播放配乐" title="播放配乐">
+ <div class="bar"><span id="cinema-status" role="status"></span><button type="button" id="cinema-expand" hidden aria-pressed="false" aria-label="全屏观看">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path class="expand" d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/><path class="shrink" d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></svg>
+ </button><button type="button" id="cinema-sound" hidden aria-pressed="false" aria-label="播放配乐" title="播放配乐">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z"/><path class="wave" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="mute" d="M16 10l5 5m-5 0 5-5"/></svg>
  </button><button type="button" id="cinema-still" hidden>保存此帧</button><button type="button" id="cinema-close">关闭</button></div>
  <div id="playback" role="group" aria-label="微电影播放控制" hidden>
@@ -181,6 +184,7 @@
   <div id="cinema-chapters" role="group" aria-label="跳到指定章节"></div>
  </div>
  <a id="cinema-save" hidden download>保存影片</a>
+ </div>
 </dialog>
 <div id="film-panel" hidden role="status"><p id="film-status"></p><div class="film-actions"><button id="film-stop" type="button">结束并保存</button><button id="film-cancel" type="button">取消录制</button><button id="film-dismiss" type="button" hidden>关闭</button></div></div>
 <dialog id="film-dialog" aria-labelledby="film-title"><div class="settings-head"><h2 id="film-title">星光影片</h2><button id="film-close" type="button">关闭</button></div><video id="film-video" controls playsinline preload="metadata"></video><p id="film-details"></p><p>影片只录制粒子画面，不包含界面和声音。实际格式由浏览器决定。</p><a id="film-download" download="luobu-universe.webm">保存影片</a></dialog>
@@ -204,7 +208,7 @@ window.heartLoadTimer = setTimeout(() => window.showHeartError(
     location.protocol === 'file:' ? '请通过网站链接打开；本地预览需要 HTTP 服务。' : '星光还没准备好，请检查网络后重新加载。'
 ), 15000);
 </script>
-<script type="module" src="./assets/luobu.v21.0.mjs"></script>
-<script src="./assets/luobu-pwa.v21.0.js" defer></script>
+<script type="module" src="./assets/luobu.v22.0.mjs"></script>
+<script src="./assets/luobu-pwa.v22.0.js" defer></script>
 </body>
 </html>

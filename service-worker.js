@@ -1,4 +1,4 @@
-const VERSION = '21.0-luobu';
+const VERSION = '22.0-luobu';
 const scopeURL = new URL(self.registration.scope);
 // Namespace caches by project path: GitHub Pages repositories share an origin.
 const CACHE_PREFIX = `heart-pwa-${encodeURIComponent(scopeURL.pathname)}-`;
@@ -75,6 +75,7 @@ const CORE_ASSETS = [
     './assets/luobu.v20.0.mjs', './assets/luobu-pwa.v20.0.js', './assets/luobu-cinema.v20.0.mjs', './assets/luobu-ocean.v20.0.mjs', './assets/luobu-whale.v20.0.mjs', './assets/luobu-wings.v20.0.mjs', './assets/luobu-film.v20.0.mjs', './assets/luobu-moon.v20.0.mp3', './assets/luobu-programs.v20.0.css',
     './assets/luobu.v21.0.mjs', './assets/luobu-pwa.v21.0.js', './assets/luobu-motion.v21.0.mjs', './assets/luobu-volume.v21.0.mjs', './assets/luobu-optics.v21.0.mjs', './assets/luobu-scene.v21.0.mjs', './assets/luobu-preferences.v21.0.mjs', './assets/luobu-studio.v21.0.mjs',
     './assets/luobu-cinema.v21.0.mjs', './assets/luobu-stardust.v21.0.mjs',
+    './assets/luobu.v22.0.mjs', './assets/luobu-pwa.v22.0.js', './assets/luobu-cinema.v22.0.mjs', './assets/luobu-viewport.v22.0.mjs', './assets/luobu-programs.v22.0.css',
 ];
 const busPath = new URL('./bus/', scopeURL).pathname;
 
