@@ -1,4 +1,8 @@
-# 洛布辛苦啦 · V13.0
+# 洛布辛苦啦 · V14.0
+
+## V14.0 星光脉动
+
+旋转时，近处的粒子更明亮，远处的粒子更细。沿心形向外扩散的光波和十字星芒随粒子一起转动，静谧模式下保持静止。沿用 50,000 个采样点，在同一次绘制中完成。参考 [Three.js 自定义粒子属性示例](https://github.com/mrdoob/three.js/blob/dev/examples/webgl_buffergeometry_custom_attributes_particles.html) 的透视粒径计算，星芒由着色器绘制，无需下载贴图。
 
 [打开星光爱心](https://hch135861.github.io/3d-heart-pwa/luobu.html)，点首页「星河微电影」即可播放。首页读取已应用的主题、文字和肖像。想试不同的组合，打开「设置」，选好后返回顶部点「观看六幕」。不保存即可预览和生成影片。
 

@@ -2,7 +2,7 @@
 
 完全离线的 3D 粒子爱心网页应用，适用于 iPhone、iPad 和现代桌面浏览器。
 
-[打开「洛布辛苦啦」V13.0](https://hch135861.github.io/3d-heart-pwa/luobu.html) · [原版爱心](https://hch135861.github.io/3d-heart-pwa/) · [使用与测试说明](LUOBU.md)
+[打开「洛布辛苦啦」V14.0](https://hch135861.github.io/3d-heart-pwa/luobu.html) · [原版爱心](https://hch135861.github.io/3d-heart-pwa/) · [使用与测试说明](LUOBU.md)
 
 点首页「星河微电影」观看 18 秒的六幕演出。星河旋转成玫瑰，玫瑰化作一颗跳动的粒子心，再聚成肖像、情书和烟花。点画面可隐藏控件，暂停后点章节名可选图留影。静谧模式下点「六幕留影」直接看静帧。
 

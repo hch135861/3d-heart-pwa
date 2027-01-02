@@ -169,14 +169,14 @@ async def main() -> None:
                     assert frame['crop']['x'] == 38 and frame['crop']['y'] == 7, frame
                     assert frame['crop']['width'] == 249 and frame['crop']['height'] == 307, frame
                 assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')===null")
-                await page.wait_for_timeout(200)
+                await page.locator('#loading').wait_for(state='hidden')
                 await page.screenshot(path=str(OUT / f'{name}-heart.png'))
                 if reduced == 'reduce':
                     # Render the real ambient layer in isolation and inspect GPU pixels.
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v8.0.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v14.0.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -213,6 +213,10 @@ async def main() -> None:
                             let restoreDiff=0;for(let k=0;k<before.length;k++)restoreDiff+=Math.abs(before[k]-restored[k]);
                             // Compare real GPU scene endpoints and confirm continuous stage handoff.
                             const difference=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)n+=Math.abs(a[i]-b[i]);return n;};
+                            heartU.uTime.value=1.4;
+                            r.render(scene,camera);
+                            const shimmerDiff=difference(before,pixels());
+                            heartU.uTime.value=0;
                             // Isolate each new layer and verify it changes real GPU pixels.
                             const {createGalaxy}=await import('./assets/luobu-galaxy.v8.0.mjs');
                             const fx=createGalaxy(THREE,scene,heartU,gu);
@@ -269,7 +273,7 @@ async def main() -> None:
                             heart.visible=false;meteors.visible=false;r.render(scene,camera);const blank=pixels();
                             meteors.visible=true;meteorU.uTime.value=0.65;meteorU.uAspect.value=1;r.render(scene,camera);
                             const meteorDiff=difference(blank,pixels());
-                            return {front,rotated,landscape,waveDiff,restoreDiff,galaxyDiff,starDiff,galaxySeam,starSeam,meteorDiff,portraitDiff,portraitSeam,portraitTextSeam,red,blue,shadowMean,highlightMean,styleDiff};
+                            return {front,rotated,landscape,shimmerDiff,waveDiff,restoreDiff,galaxyDiff,starDiff,galaxySeam,starSeam,meteorDiff,portraitDiff,portraitSeam,portraitTextSeam,red,blue,shadowMean,highlightMean,styleDiff};
                         } finally { r.dispose(); r.forceContextLoss(); }
                     }""")
                     for view in ('front','rotated','landscape'):
@@ -277,6 +281,7 @@ async def main() -> None:
                         assert all(a >= b for a,b in zip(values,values[1:])), ambient
                         assert values[0] > values[-1] + 3, ambient
                     assert ambient['front'] == ambient['rotated'], ambient
+                    assert ambient['shimmerDiff'] > 10000, ambient
                     assert ambient['waveDiff'] > 1000, ambient
                     assert ambient['restoreDiff'] == 0, ambient
                     assert ambient['galaxyDiff'] > 10000 and ambient['starDiff'] > 10000, ambient
