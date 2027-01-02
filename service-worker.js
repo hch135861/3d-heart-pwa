@@ -1,4 +1,4 @@
-const VERSION = '17.0-luobu';
+const VERSION = '18.0-luobu';
 const scopeURL = new URL(self.registration.scope);
 // Namespace caches by project path: GitHub Pages repositories share an origin.
 const CACHE_PREFIX = `heart-pwa-${encodeURIComponent(scopeURL.pathname)}-`;
@@ -70,6 +70,7 @@ const CORE_ASSETS = [
     './assets/luobu.v15.0.mjs', './assets/luobu-pwa.v15.0.js', './assets/luobu-home.v15.0.css', './assets/luobu-studio.v15.0.mjs',
     './assets/luobu.v16.0.mjs', './assets/luobu-pwa.v16.0.js', './assets/luobu-card.v16.0.mjs', './assets/luobu-card.v16.0.css',
     './assets/luobu.v17.0.mjs', './assets/luobu-pwa.v17.0.js', './assets/luobu-scene.v17.0.mjs', './assets/luobu-volume.v17.0.mjs',
+    './assets/luobu.v18.0.mjs', './assets/luobu-pwa.v18.0.js', './assets/luobu-scene.v18.0.mjs', './assets/luobu-motion.v18.0.mjs', './assets/luobu-preferences.v18.0.mjs', './assets/luobu-studio.v18.0.mjs',
 ];
 const busPath = new URL('./bus/', scopeURL).pathname;
 

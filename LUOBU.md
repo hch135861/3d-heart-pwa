@@ -1,4 +1,10 @@
-# 洛布辛苦啦 · V17.0
+# 洛布辛苦啦 · V18.0
+
+## V18.0 双星绕心
+
+- 两次心跳之间有蓄力和回弹。波峰按粒子到心形中央的距离错开，厚度方向的起伏比左右方向更大。双星沿倾斜轨道交替掠过前后，拖尾取同一轨道上更早的时刻。
+- 「设置 → 动画与性能」中可单独关掉双星。自动旋转默认「双瓣轻摆」，选择「整周环绕」可恢复连续旋转。拖动时让出镜头，松手后再平滑接回。静谧模式不自动旋转，不播放心跳或双星。
+- 可参考 [The Spirit](https://github.com/edankwan/The-Spirit/blob/master/src/glsl/particles.vert) 如何用粒子寿命控制大小，以及 [trail-gpu](https://github.com/momentchan/trail-gpu/blob/main/shaders/RibbonVertex.glsl) 如何按时间组织轨迹。本站用解析轨道和静态粒子属性，不保留前几帧的图像或位置缓存。
 
 ## V17.0 星尘曲面
 
@@ -172,12 +178,13 @@
 
 ## 测试与发布
 
-`node tests/check-luobu.mjs` 检查 V17.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
+`node tests/check-luobu.mjs` 检查 V18.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
 
 浏览器回归：先安装 `playwright==1.57.0`，执行 `python -m playwright install chromium`，再运行 `python tests/luobu-browser.py`。测试桌面与移动尺寸、低动态模式、动画、暂停、主题切换、明信片下载和肖像切换、上下文丢失恢复、分享降级和离线重载；截图保存至 `test-results/`。可在当前测试进程中设置以下环境变量。浏览器模拟不等同于 iPhone Safari 真机验证。
 
 | 环境变量 | 测试范围 |
 | --- | --- |
+| `LUOBU_HEART_ONLY=1` | 用同一台相机对比 V16 和当前曲面，检查正面、斜侧、侧面、双跳宽度、周期接缝及星轨 |
 | `LUOBU_PREVIEW_ONLY=1` | 仅检查 Chromium 手机尺寸预览、章节、拖动、横竖屏和下载 |
 | `LUOBU_WEBKIT=1` | 运行同一套预览检查，需另有 Playwright WebKit |
 | `LUOBU_MOVIE_ONLY=1` | 仅测逐帧导出、音轨解码与实时录制取消 |

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v8.0.mjs';
+import {DEFAULTS,THEMES,normalizeMessage,normalizePreferences,loadPreferences,savePreferences,effectiveReducedMotion,qualityProfile,STORAGE_KEY} from '../assets/luobu-preferences.v18.0.mjs';
 assert.equal(Object.keys(THEMES).length,5);
 assert.deepEqual(normalizePreferences(null),DEFAULTS);
 assert.deepEqual(normalizePreferences({theme:'__proto__',motion:'full',quality:'bad',speed:9,hold:0,ambient:NaN,loop:'true'}),DEFAULTS);
@@ -23,6 +23,13 @@ const blocked={getItem(){throw Error('blocked')},setItem(){throw Error('blocked'
 assert.deepEqual(loadPreferences(blocked),DEFAULTS);assert.equal(savePreferences(blocked,prefs),false);
 
 assert.equal(DEFAULTS.sound,false);
+assert.equal(DEFAULTS.comets,true);
+assert.equal(DEFAULTS.turn,'sway');
+const spin=normalizePreferences({turn:'orbit',comets:false,rotate:true,theme:'gold'});
+assert.equal(savePreferences(storage,spin),true);
+assert.deepEqual(loadPreferences(storage),spin);
+assert.equal(normalizePreferences({turn:'invalid'}).turn,'sway');
+assert.equal(normalizePreferences({rotate:false}).rotate,false);
 assert.equal(normalizePreferences({gesture:'ripple',choreography:'orbit',sound:true,volume:1,anniversary:'2024-02-29'}).anniversary,'2024-02-29');
 assert.equal(normalizePreferences({anniversary:'2025-02-29',gesture:'invalid',sound:'true'}).anniversary,'');
 assert.equal(normalizePreferences({sound:'true'}).sound,false);

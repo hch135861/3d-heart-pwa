@@ -39,3 +39,25 @@ const median=values=>values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
 assert.ok(depth.every(row=>row.length>20));
 assert.ok(Math.abs(median(depth[0])-median(depth[1]))<.5);
 console.log('PASS: symmetric 3D shell, unit normals, hollow notch, continuous depth, repeatable samples');
+
+const {BEAT_PERIOD,pulseAt,followAngle}=await import('../assets/luobu-motion.v18.0.mjs');
+for(const d of [0,.3,.6,1]){
+    assert.equal(pulseAt(0,d),pulseAt(BEAT_PERIOD,d));
+    assert.ok(pulseAt(.23+.2*d,d)>.98);
+    assert.ok(Math.abs(pulseAt(.51+.2*d,d)-.56)<.002);
+    assert.ok(pulseAt(.10+.2*d,d)<0 && pulseAt(.76+.2*d,d)<0);
+}
+const initial=Math.PI-.01, target=-Math.PI+.1;
+assert.ok(followAngle(initial,target,1/30)>initial);
+const arrival=[];
+for(const hz of [30,60,90,120]){
+    let angle=0;
+    for(let i=1;i<=hz*12;i++){
+        const next=followAngle(angle,-.59*Math.sin(.49*i/hz),1/hz);
+        assert.ok(Math.abs(next-angle)<=.56/hz+1e-10 && Math.abs(next)<.6);
+        angle=next;
+    }
+    arrival.push(angle);
+}
+assert.ok(Math.max(...arrival)-Math.min(...arrival)<.005);
+console.log('PASS: smooth double pulse, propagation delay, angular seam and 30–120 Hz camera motion');

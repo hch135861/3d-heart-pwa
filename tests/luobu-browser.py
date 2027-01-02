@@ -32,7 +32,7 @@ async def check_depth(page):
     # for every view. Render selected angles, never a flat rotation of a PNG.
     result = await page.evaluate("""async compare => {
         const THREE = await import('./vendor/three.module.js');
-        const {createVisuals} = await import('./assets/luobu-scene.v17.0.mjs');
+        const {createVisuals} = await import('./assets/luobu-scene.v18.0.mjs');
         const builds = [createVisuals];
         if(compare) builds.unshift((await import('./assets/luobu-scene.v14.0.mjs')).createVisuals);
         const w=420,h=420, angles=[0,37,90];
@@ -77,6 +77,64 @@ async def check_depth(page):
     assert side['width']<oblique['width']<front['width'], result['stats']
     assert all(s['lit']>4000 and s['clipped']<s['lit']*.08 for s in result['stats']), result['stats']
     return result['stats']
+
+async def check_motion(page):
+    result=await page.evaluate("""async()=>{
+        const THREE=await import('./vendor/three.module.js');
+        const {createVisuals}=await import('./assets/luobu-scene.v18.0.mjs');
+        const {createComets,BEAT_PERIOD}=await import('./assets/luobu-motion.v18.0.mjs');
+        const r=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});
+        const side=352, sheet=document.createElement('canvas');
+        sheet.width=4*side; sheet.height=2*side;
+        const g=sheet.getContext('2d',{willReadFrequently:true});
+        try{
+            r.setSize(side,side,false);
+            const camera=new THREE.PerspectiveCamera(50,1,.1,100);
+            const {scene,heart,heartU}=createVisuals(r,.271);
+            for(const obj of scene.children)obj.visible=obj===heart;
+            const trails=createComets(THREE,heart,heartU);
+            function render(time,angle,withTrails,i) {
+                camera.position.set(12*Math.sin(angle),1.5,12*Math.cos(angle));
+                camera.lookAt(0,.3,0);
+                heartU.uPulsePhase.value=time%BEAT_PERIOD;
+                heartU.uBeatStrength.value=1;
+                trails(time,withTrails?1:0,false);
+                r.render(scene,camera);
+                const x=(i%4)*side,y=Math.floor(i/4)*side;
+                g.drawImage(r.domElement,x,y);
+                const pixels=g.getImageData(x,y,side,side).data;
+                let w=0,x0=side,x1=0;
+                for(let k=0;k<pixels.length;k+=4){
+                    if(Math.max(pixels[k],pixels[k+1],pixels[k+2])>45){
+                        const x=k/4%side;
+                        x0=Math.min(x0,x);x1=Math.max(x1,x);
+                        w+=pixels[k]+pixels[k+1]+pixels[k+2];
+                    }
+                }
+                return {width:x1-x0,energy:w,pixels};
+            }
+            const [rest,beat,echo,release]=[0,.39,.67,1.32].map((t,i)=>render(t,0,false,i));
+            function diff(a,b) {
+                let change=0;
+                for(let i=0;i<a.length;i++)change+=Math.abs(a[i]-b[i]);
+                return change;
+            }
+            const trailFrames=[.2,1.1,2.3,3.2].map((t,i)=>{
+                const map=render(t,.57*i/3,false,i+4);
+                const fx=render(t,.57*i/3,true,i+4);
+                return diff(map.pixels,fx.pixels);
+            });
+            return {width:[rest,beat,echo].map(p=>p.width),energy:[rest,beat,echo].map(p=>p.energy),
+                    seam:diff(rest.pixels,release.pixels),trailFrames,image:sheet.toDataURL()};
+        }finally{r.dispose();r.forceContextLoss();}
+    }""")
+    (OUT / 'heart-motion.png').write_bytes(base64.b64decode(result.pop('image').split(',')[1]))
+    rest,beat,echo=result['width']
+    assert rest+6<beat and rest+2<echo<beat, result
+    rest,beat,echo=result['energy']
+    assert rest<echo<beat and result['seam']==0, result
+    assert min(result['trailFrames'])>1500, result
+    return result
 
 async def check_card(page):
     async def ready():
@@ -248,8 +306,9 @@ async def main() -> None:
                     await page.locator('#loading').wait_for(state='hidden')
                     await page.click('#pause')
                     stats = await check_depth(page)
+                    motion = await check_motion(page)
                     assert not errors, errors
-                    reports.append({'case':'3D heart','result':'PASS','views':stats})
+                    reports.append({'case':'3D heart','result':'PASS','views':stats,'motion':motion})
                     await context.close()
                     continue
                 if MOVIE_ONLY:
@@ -277,6 +336,8 @@ async def main() -> None:
                 assert await page.evaluate("localStorage.getItem('luobu.portrait.v1')===null")
                 await page.locator('#loading').wait_for(state='hidden')
                 await page.screenshot(path=str(OUT / f'{name}-heart.png'))
+                assert await page.get_attribute('body','data-turn') == ('off' if reduced=='reduce' else 'sway')
+                assert await page.get_attribute('body','data-comets') == str(reduced!='reduce').lower()
                 assert await page.locator('#palette button').count() == 5
                 await page.click('#quick-focus')
                 assert await page.is_hidden('#topbar') and await page.is_visible('#exit-focus')
@@ -308,11 +369,12 @@ async def main() -> None:
                 await page.click('[data-palette="classic"]')
                 if reduced == 'reduce':
                     await check_depth(page)
+                    await check_motion(page)
                     # Render the real ambient layer in isolation and inspect GPU pixels.
                     # A center hole, hard radial edge, or camera-dependent plane would fail.
                     ambient = await page.evaluate("""async () => {
                         const THREE = await import('./vendor/three.module.js');
-                        const {createVisuals} = await import('./assets/luobu-scene.v17.0.mjs');
+                        const {createVisuals} = await import('./assets/luobu-scene.v18.0.mjs');
                         const r = new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
                         try {
                             r.setSize(80,160,false);
@@ -620,6 +682,8 @@ async def main() -> None:
                 await page.locator('#pref-choreography').select_option('classic')
                 await page.locator('#pref-theme').select_option('gold')
                 await page.locator('#pref-message').fill('谢谢洛布')
+                await page.select_option('#pref-turn','orbit')
+                await page.uncheck('#pref-comets')
                 await page.locator('#pref-quality').select_option('eco')
                 await page.locator('#pref-motion').select_option('quiet')
                 await page.locator('#pref-ambient').select_option('0.5')
@@ -645,6 +709,10 @@ async def main() -> None:
                 await page.wait_for_function("document.body.dataset.ready === 'true'",timeout=60000)
                 assert await page.locator('body').get_attribute('data-theme') == 'gold'
                 assert await page.locator('body').get_attribute('data-message') == '谢谢洛布'
+                await page.click('#settings')
+                assert await page.input_value('#pref-turn') == 'orbit'
+                assert not await page.is_checked('#pref-comets')
+                await page.click('#settings-close')
                 await page.locator('#replay').click()
                 await page.wait_for_function("document.body.dataset.state === 'textHold'",timeout=15000)
                 assert '谢谢洛布' in await page.locator('#story-status').text_content()
