@@ -528,7 +528,7 @@ async def main() -> None:
                             const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};
                             const prefs={message:'洛布辛苦啦',portraitCrop:'full',theme:'classic'};
                             const scenes=[1.25,2.4,4.5,5.4,6.63,8,10,12.2,14.9,16.45];
-                            const versions=['12.0','13.0'];
+                            const versions=['13.0','19.0'];
                             const tests=await Promise.all(versions.map(async v=>{
                                 const {makeShow}=await import('./assets/luobu-cinema.v'+v+'.mjs');
                                 const c=document.createElement('canvas');c.width=404;c.height=720;
@@ -904,7 +904,7 @@ async def main() -> None:
                     assert not await page.locator('#anniversary-badge').is_visible()
                     # A glyph mask may use a font, but the visible canvas must draw particles.
                     particle_stats = await page.evaluate("""async () => {
-                        const {makeShow}=await import('./assets/luobu-cinema.v13.0.mjs');
+                        const {makeShow}=await import('./assets/luobu-cinema.v19.0.mjs');
                         const c=document.createElement('canvas');c.width=390;c.height=720;
                         const ctx=c.getContext('2d',{willReadFrequently:true});
                         const raster={rgba:new Uint8Array(32*32*4).fill(255),width:32,height:32};

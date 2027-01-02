@@ -1,4 +1,8 @@
-# 洛布辛苦啦 · V18.0
+# 洛布辛苦啦 · V19.0
+
+## V19.0 花开成心
+
+微电影第三幕和明信片共用首页的立体心形采样、表面法线与双跳节奏。花瓣、心形和肖像按方位与远近配对，让光点沿弧线移动。圆形光斑与星芒写入同一帧，按播放时间重算，向前或向后拖动都能恢复同一时刻的画面。明信片主图使用五万颗粒子，选择略向侧面转动的时刻。
 
 ## V18.0 双星绕心
 
@@ -178,7 +182,7 @@
 
 ## 测试与发布
 
-`node tests/check-luobu.mjs` 检查 V18.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
+`node tests/check-luobu.mjs` 检查 V19.0 入口及所依赖模块的语法、入口一致性、资源路径、离线回退、缓存隔离和公交路由，并执行 `node tests/luobu-core.test.mjs` 对应的纯数学测试。
 
 浏览器回归：先安装 `playwright==1.57.0`，执行 `python -m playwright install chromium`，再运行 `python tests/luobu-browser.py`。测试桌面与移动尺寸、低动态模式、动画、暂停、主题切换、明信片下载和肖像切换、上下文丢失恢复、分享降级和离线重载；截图保存至 `test-results/`。可在当前测试进程中设置以下环境变量。浏览器模拟不等同于 iPhone Safari 真机验证。
 
@@ -190,6 +194,6 @@
 | `LUOBU_MOVIE_ONLY=1` | 仅测逐帧导出、音轨解码与实时录制取消 |
 | `LUOBU_WEBM_ONLY=1` | 配合成片测试，模拟不支持 AVC 的浏览器并验证 VP8 和 Opus |
 | `LUOBU_SAVE_PREVIEW=1` | 将测试成片留在本地的 `test-results/` |
-| `LUOBU_BENCHMARK=1` | 在手机预览中比较 V12 与 V13 的固定场景绘制耗时 |
+| `LUOBU_BENCHMARK=1` | 在手机预览中比较 V13 与 V19 的固定场景绘制耗时 |
 
 推送 `main` 后沿用已有 `Deploy GitHub Pages` 工作流发布；`Check Luobu Heart` 提供独立回归检查。保留历史版本化资源文件，避免已打开的旧页面缺少资源。
